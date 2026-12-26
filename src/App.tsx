@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useLayoutEffect, useState } from 'react'
+import { matchPath, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import BottomBar from './components/BottomBar'
 import Layout from './components/Layout'
 import LoadingScreen from './components/LoadingScreen'
@@ -56,7 +56,14 @@ function Home() {
 
 export default function App() {
   const { session, profile, loading, offline } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const navigation = useNavigationType()
+
+  // De browser herlaadt niet bij een andere pagina en onthoudt dus de scrollstand: begin zelf bovenaan.
+  // Niet bij de terugknop (POP): dan kom je terug waar je was.
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0)
+  }, [key, navigation])
 
   // Voor het inloggen al: een verkeerde link is ook zonder account verkeerd
   if (!PATHS.some((p) => matchPath(p, pathname))) return <NotFoundPage />

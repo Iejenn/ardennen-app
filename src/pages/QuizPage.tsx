@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Confetti from '../components/Confetti'
+import PhotoViewer, { ZoomPhoto } from '../components/PhotoViewer'
 import YearPicker from '../components/YearPicker'
 import { useFamily } from '../lib/family'
 import { today } from '../lib/format'
@@ -34,6 +35,7 @@ export default function QuizPage() {
   const [scores, setScores] = useState<QuizScore[] | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [zoomed, setZoomed] = useState(false) // foto schermvullend
   const asked = useRef(false)
   const claimed = new Set(profiles.map((p) => p.person_id))
   const canClaim = persons.some((p) => isActive(p) && !p.is_child && !claimed.has(p.id) && (!me.household_id || p.household_id === me.household_id))
@@ -141,12 +143,28 @@ export default function QuizPage() {
           <div className="polaroid-table">
             <div key={round?.round_id} className="polaroid-stack" style={{ rotate: `${tilt(round?.round_id)}deg` }}>
               <figure className={`polaroid ${result && !result.correct ? 'is-shaking' : ''} ${leaving ? 'is-leaving' : ''}`}>
-                {url ? <img src={url} alt="Foto van een van onze reizen" /> : <div className="polaroid-empty" />}
+                {url ? (
+                  // Ook wie meteen op de polaroid gaat knijpen, krijgt de grote foto in plaats van een ingezoomde app
+                  <button className="polaroid-photo" aria-label="Foto groot bekijken" onClick={() => setZoomed(true)} onTouchStart={(e) => { if (e.touches.length > 1) setZoomed(true) }}>
+                    <img src={url} alt="Foto van een van onze reizen" />
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M10.5 7.8v5.4M7.8 10.5h5.4" />
+                    </svg>
+                  </button>
+                ) : <div className="polaroid-empty" />}
                 <figcaption>{result ? result.year : `${year}?`}</figcaption>
                 {result && <span className={`stamp ${result.correct ? 'is-good' : 'is-wrong'}`} aria-hidden="true">{result.correct ? 'Goed!' : 'Mis!'}</span>}
               </figure>
             </div>
           </div>
+          {zoomed && url && (
+            <PhotoViewer start="quiz" onClose={() => setZoomed(false)}>
+              <figure data-photo="quiz">
+                <ZoomPhoto src={url} alt="Foto van een van onze reizen" />
+                <figcaption><span>Knijp of dubbeltik om in te zoomen</span></figcaption>
+              </figure>
+            </PhotoViewer>
+          )}
           <YearPicker years={years} value={year} onChange={setYear} disabled={verdict !== null} rollTo={rolling ? verdict?.year : undefined} onRolled={reveal} />
           {result ? (
             <>

@@ -1,6 +1,7 @@
 import { shopRows, splitItems, suggestions } from '../src/lib/lists.ts'
 import { isFormer, tripHouseholds, tripPersons, familyBranches, withDescendants } from '../src/lib/members.ts'
 import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
+import { limit, zoomAt } from '../src/lib/zoom.ts'
 import type { Expense, Household, Participation, Person, Plan, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
@@ -246,4 +247,13 @@ test('lijsten: splitsen, samenvoegen en snelknoppen', () => {
 
 test('alleen goedgekeurde uitgaven tellen; zonder status (oude database) alles', () => {
   assert.deepEqual([undefined, 'approved', 'pending', 'rejected'].map((status) => isApproved({ status } as Pick<Expense, 'status'>)), [true, true, false, false])
+})
+
+test('inzoomen houdt het punt onder je vingers vast en laat de foto niet weglopen', () => {
+  const view = zoomAt({ scale: 1, x: 0, y: 0 }, 2, { x: 50, y: -20 })
+  assert.deepEqual(view, { scale: 2, x: -50, y: 20 })
+  assert.equal(zoomAt(view, 99, { x: 0, y: 0 }).scale, 6)
+  // Liggende foto op een staand scherm: op 2x is hij nog steeds lager dan het scherm, dus niet verticaal schuiven
+  assert.deepEqual(limit({ scale: 2, x: 999, y: 999 }, { width: 400, height: 800 }, { width: 800, height: 400 }), { scale: 2, x: 200, y: 0 })
+  assert.deepEqual(limit({ scale: 1, x: 30, y: 30 }, { width: 400, height: 800 }, { width: 800, height: 400 }), { scale: 1, x: 0, y: 0 })
 })

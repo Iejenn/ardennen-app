@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { photoLinks, photoPaths, removePhotoFiles, uploadPhoto } from '../lib/photos'
+import PhotoViewer, { ZoomPhoto } from './PhotoViewer'
 import type { Photo, Trip } from '../lib/types'
 
 const MAX_AT_ONCE = 15 // zo kies je de leukste, in plaats van je hele filmrol
@@ -68,13 +69,13 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
         ))}
       </ul>
       {open && (
-        <Viewer start={open} onClose={() => setOpen(null)}>
+        <PhotoViewer start={open} onClose={() => setOpen(null)}>
           {own.map((p) => {
             const url = links.get(photoPaths(p).large)
             const by = profiles.find((x) => x.id === p.added_by)?.display_name
             return (
               <figure key={p.id} data-photo={p.id}>
-                {url && <img src={url} alt={by ? `Foto van ${by}` : 'Foto'} loading="lazy" />}
+                {url && <ZoomPhoto src={url} alt={by ? `Foto van ${by}` : 'Foto'} />}
                 <figcaption>
                   <span>{by}</span>
                   {url && <a className="tile-link" href={`${url}&download=ardennen.jpg`}>Bewaren</a>}
@@ -83,27 +84,8 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
               </figure>
             )
           })}
-        </Viewer>
+        </PhotoViewer>
       )}
     </section>
-  )
-}
-
-// Schermvullend; vegen naar de volgende foto gaat met gewoon scrollen
-function Viewer({ start, onClose, children }: { start: string; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const strip = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
-    const slide = strip.current?.querySelector<HTMLElement>(`[data-photo="${start}"]`)
-    if (strip.current && slide) strip.current.scrollLeft = slide.offsetLeft
-    strip.current?.focus()
-  }, [start])
-
-  return (
-    <dialog ref={dialog} className="viewer" aria-label="Foto bekijken" onClose={onClose}>
-      <button className="btn btn-small viewer-close" onClick={() => dialog.current?.close()}>Sluiten</button>
-      <div className="viewer-strip" ref={strip} tabIndex={0}>{children}</div>
-    </dialog>
   )
 }
