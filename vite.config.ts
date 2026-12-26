@@ -1,9 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// GitHub Pages serveert de site op https://iejenn.github.io/ardennen-app/,
-// dus alle paden moeten met /ardennen-app/ beginnen (lokaal blijft het /).
-export default defineConfig(({ command, isPreview }) => ({
-  base: command === 'build' || isPreview ? '/ardennen-app/' : '/',
+// Paden zonder vast beginstuk: zo werkt dezelfde build op github.io/ardennen-app/ én op een eigen domein.
+// Waar de app staat, bepaalt het script bovenin index.html.
+export default defineConfig({
+  base: './',
   plugins: [react()],
-}))
+})
