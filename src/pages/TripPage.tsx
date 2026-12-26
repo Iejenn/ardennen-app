@@ -6,7 +6,7 @@ import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
-import { count, formatDay, formatRange, today } from '../lib/format'
+import { count, countdown, formatDay, formatRange, today } from '../lib/format'
 import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
@@ -25,6 +25,7 @@ export default function TripPage() {
 
   if (!trip) return <p className="card">Deze reis bestaat niet (meer). <Link to="/">Naar alle reizen</Link></p>
 
+  const left = countdown(trip.starts_on, trip.ends_on)
   const joining = new Set(
     participation
       .filter((p) => p.trip_id === trip.id && (p.status === 'yes' || (includeMaybe && p.status === 'maybe')))
@@ -45,6 +46,7 @@ export default function TripPage() {
         <div className="trip-head">
           <h1>{trip.name}</h1>
           <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
+          {left && <p className="countdown">{left}</p>}
           {trip.notes && <p className="notes">{trip.notes}</p>}
           {isAdmin && (
             <div className="actions">

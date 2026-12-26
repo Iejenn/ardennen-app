@@ -114,6 +114,7 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
 .stats dt { font-size: 0.8rem; color: var(--muted); hyphens: auto; }
 .stats dd { margin: 0; font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.countdown { font-weight: 600; color: var(--accent); }
 .stats-4 { grid-template-columns: repeat(4, 1fr); }
 
 /* ---------- tegels ---------- */

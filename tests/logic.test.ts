@@ -1,3 +1,4 @@
+import { countdown, replyTime } from '../src/lib/format.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
@@ -106,4 +107,17 @@ test('kamer delen: twee stellen, nichtjes uit twee gezinnen en een baby', () => 
   assert.equal(needsFor(nieces, [], []).rooms, 2)
   // Overgebleven kamer met één persoon: gewoon de gezinsregels
   assert.equal(needsFor([pa, ma], rooms, [m('pa', 'r1')]).rooms, 1)
+})
+
+test('aftellen tot en tijdens de reis', () => {
+  const at = (now: string) => countdown('2027-10-16', '2027-10-24', now)
+  assert.equal(at('2026-12-26'), 'Nog 294 nachtjes slapen')
+  assert.equal(at('2027-10-15'), 'Nog 1 nachtje slapen, morgen gaan we!')
+  assert.equal(at('2027-10-16'), 'Vandaag gaan we!')
+  assert.equal(at('2027-10-17'), 'Dag 2 van 9')
+  assert.equal(at('2027-10-24'), 'Vandaag weer naar huis')
+  assert.equal(at('2027-10-25'), null)
+  assert.equal(replyTime('2027-02-01', '2027-01-31'), 'nog 1 dag de tijd')
+  assert.equal(replyTime('2027-02-01', '2027-02-01'), 'vandaag is de laatste dag')
+  assert.equal(replyTime('2027-02-01', '2027-02-02'), 'de reageerdatum is voorbij')
 })

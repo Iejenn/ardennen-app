@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
-import { count, formatRange, today } from '../lib/format'
-import type { Trip } from '../lib/types'
+import { count, countdown, daysBetween, formatRange, replyTime, today } from '../lib/format'
+import type { ParticipationStatus, Trip } from '../lib/types'
 
 export default function TripsPage() {
   const { me, trips, isAdmin } = useFamily()
@@ -36,22 +36,38 @@ export default function TripsPage() {
 function TripCard({ trip }: { trip: Trip }) {
   const { me, persons, participation, houses } = useFamily()
   const own = participation.filter((p) => p.trip_id === trip.id)
-  const yes = own.filter((p) => p.status === 'yes').length
-  const maybe = own.filter((p) => p.status === 'maybe').length
+  const total = (s: ParticipationStatus) => own.filter((p) => p.status === s).length
   const answered = new Set(own.map((p) => p.person_id))
-  const waiting =
-    trip.ends_on >= today() && persons.some((p) => p.household_id === me.household_id && !answered.has(p.id))
-  const chosen = houses.find((h) => h.trip_id === trip.id && h.chosen)
+  const pending = persons.filter((p) => !answered.has(p.id))
+  const past = trip.ends_on < today()
+  const waiting = !past && pending.some((p) => p.household_id === me.household_id)
+  const tripHouses = houses.filter((h) => h.trip_id === trip.id)
+  const chosen = tripHouses.find((h) => h.chosen)
+  const left = countdown(trip.starts_on, trip.ends_on)
 
   return (
     <Link to={`/reis/${trip.id}`} className="card card-link">
       <h2>{trip.name}</h2>
       <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
-      <p className="muted small">
-        {count(yes, 'persoon gaat', 'personen gaan')} mee{maybe > 0 && `, ${maybe} misschien`}
-        {chosen && ` · ${chosen.name}`}
-      </p>
-      {waiting && <p className="badge badge-warn">Jullie hebben nog niet alles ingevuld</p>}
+      {left && <p className="countdown">{left}</p>}
+      <dl className={`stats ${past ? '' : 'stats-4'}`}>
+        <div><dt>Nachten</dt><dd>{daysBetween(trip.starts_on, trip.ends_on)}</dd></div>
+        <div><dt>{past ? 'Gingen mee' : 'Gaan mee'}</dt><dd>{total('yes')}</dd></div>
+        {!past && <div><dt>Misschien</dt><dd>{total('maybe')}</dd></div>}
+        {!past && <div><dt>Nog open</dt><dd>{pending.length}</dd></div>}
+      </dl>
+      {chosen ? (
+        <p className="small">Huis: <strong>{chosen.name}</strong></p>
+      ) : !past && (
+        <p className="muted small">
+          {tripHouses.length ? `${count(tripHouses.length, 'huis', 'huizen')} op de lijst, nog niets gekozen` : 'Nog geen huizen toegevoegd'}
+        </p>
+      )}
+      {waiting && (
+        <p className="badge badge-warn">
+          Vul jullie gezin in{trip.reply_by && `, ${replyTime(trip.reply_by)}`}
+        </p>
+      )}
     </Link>
   )
 }
