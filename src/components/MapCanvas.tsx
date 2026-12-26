@@ -1,7 +1,10 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet'
 import { useEffect, useRef } from 'react'
 import type { Spot } from '../lib/mapSpots'
+import { mapStyle } from '../lib/mapStyle'
 
 const label = { next: 'hier gaan we heen', been: 'hier zijn we geweest', option: 'hier bekeken we een huis' }
 
@@ -20,6 +23,24 @@ function icon(spot: Spot, selected: boolean) {
 
 type Props = { spots: Spot[]; interactive?: boolean; selected?: string; onSelect?: (key?: string) => void }
 
+const link = (url: string, text: string) => `<a href="${url}" target="_blank" rel="noreferrer">${text}</a>`
+const OSM = `© ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}` // bronvermelding is verplicht
+
+// Tekent onze eigen stijl; geeft een functie terug die opruimt
+function addBaseMap(m: L.Map) {
+  // Heel oud toestel zonder WebGL: dan de gewone kaartplaatjes
+  if (!document.createElement('canvas').getContext('webgl2')) {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: OSM }).addTo(m)
+    return () => {}
+  }
+  const dark = matchMedia('(prefers-color-scheme: dark)')
+  const layer = maplibreGL({ style: mapStyle(dark.matches), attributionControl: false }).addTo(m)
+  m.attributionControl.addAttribution(`${link('https://openfreemap.org', 'OpenFreeMap')} ${link('https://www.openmaptiles.org', '© OpenMapTiles')} ${OSM}`)
+  const recolor = () => { layer.getMaplibreMap().setStyle(mapStyle(dark.matches)) }
+  dark.addEventListener('change', recolor)
+  return () => dark.removeEventListener('change', recolor)
+}
+
 // De kaart zelf (Leaflet + OpenStreetMap). Los bestand, zodat het pas geladen wordt als er iets te tonen is
 export default function MapCanvas({ spots, interactive = false, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -28,18 +49,16 @@ export default function MapCanvas({ spots, interactive = false, selected, onSele
 
   useEffect(() => {
     const m = L.map(box.current!, {
-      zoomControl: false, zoomSnap: 0.5, dragging: interactive, touchZoom: interactive, scrollWheelZoom: interactive,
+      zoomControl: false, zoomSnap: 0.5, maxZoom: 14, // spelden staan op het dorp, dichterbij klopt niet
+      dragging: interactive, touchZoom: interactive, scrollWheelZoom: interactive,
       doubleClickZoom: interactive, boxZoom: interactive, keyboard: interactive,
     })
     m.attributionControl.setPrefix(false)
-    // Bronvermelding is verplicht bij OpenStreetMap
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 17, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
-    }).addTo(m)
     const points = start.current.map((s) => L.latLng(s.place.latitude, s.place.longitude))
     m.fitBounds(L.latLngBounds(points), { paddingTopLeft: [34, interactive ? 110 : 46], paddingBottomRight: [34, interactive ? 60 : 22], maxZoom: 10 })
+    const stop = addBaseMap(m) // pas na het kiezen van het beeld, anders laadt hij eerst een verkeerd stuk
     map.current = m
-    return () => { m.remove(); map.current = null }
+    return () => { stop(); m.remove(); map.current = null }
   }, [interactive])
 
   useEffect(() => {

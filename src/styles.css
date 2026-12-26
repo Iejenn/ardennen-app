@@ -202,13 +202,13 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .map-preview button { position: absolute; inset: 0; z-index: 900; display: flex; align-items: flex-end; padding: 8px; border: 0; background: none; font: inherit; cursor: pointer; }
 .map-preview button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .map-preview button span { padding: 4px 10px; border-radius: 99px; background: var(--surface); color: var(--text); font-size: 0.875rem; font-weight: 600; box-shadow: 0 1px 4px #0005; }
-.map-canvas { isolation: isolate; width: 100%; height: 100%; background: var(--border); font: inherit; }
+.map-canvas { isolation: isolate; width: 100%; height: 100%; background: #f5efdc; font: inherit; } /* zelfde kleur als het land in mapStyle.ts */
 .map-preview .map-canvas { isolation: auto; }
 /* Extra klasse: de stijl van Leaflet zelf wordt later geladen en wint anders */
 .map-canvas.leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--muted); font-size: 0.7rem; }
 .map-canvas .leaflet-control-attribution a { color: inherit; }
 .map-failed { margin: 0; padding: 20px; text-align: center; color: var(--muted); }
-@media (prefers-color-scheme: dark) { .map-canvas .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); } }
+@media (prefers-color-scheme: dark) { .map-canvas { background: #1a2720; } }
 .map-pin span { position: absolute; inset: 0 0 8px; display: grid; place-items: center; border-radius: 8px; border: 2px solid #fff; background: #1c6b4c; color: #fff; font-size: 0.875rem; font-weight: 700; box-shadow: 0 1px 4px #0007; }
 .map-pin span::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #1c6b4c; }
 /* Kleiner op de kleine kaart, anders staan ze over elkaar */
