@@ -31,46 +31,43 @@ export default function RoomShare({ trip, person }: { trip: Trip; person: Person
   }
 
   return (
-    <details>
-      <summary>{room ? 'Kamer aanpassen' : 'Kamer delen?'}</summary>
-      <div className="form subform">
-        {room && (
-          <div className="row-controls">
-            <Segmented<Bed>
-              label={`Bed voor ${person.name}`}
-              value={room.double_bed ? 'double' : 'single'}
-              options={BEDS}
-              disabled={busy}
-              onChange={(b) => void run('set_room_bed', { p_room_id: room.id, p_double_bed: b === 'double' })}
-            />
-            <button className="btn btn-small btn-danger" disabled={busy} onClick={() => void run('leave_room', { p_trip_id: trip.id, p_person_id: person.id })}>
-              Niet meer delen
-            </button>
-          </div>
-        )}
-        <label>
-          {room ? 'Nog iemand erbij' : 'Deelt kamer met'}
-          <select aria-label={`${person.name} deelt kamer met`} value={withId} onChange={(e) => setWithId(e.target.value)}>
-            <option value="">Kies een persoon</option>
-            {households.map((h) => {
-              const own = options.filter((p) => p.household_id === h.id)
-              return own.length > 0 && (
-                <optgroup key={h.id} label={h.name}>
-                  {own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </optgroup>
-              )
-            })}
-          </select>
-        </label>
-        {!room && <Segmented<Bed> label="Soort bed" value={bed} options={BEDS} onChange={setBed} />}
-        <button
-          className="btn btn-primary btn-small"
-          disabled={!withId || busy}
-          onClick={() => void run('share_room', { p_trip_id: trip.id, p_person_id: person.id, p_with_id: withId, p_double_bed: bed === 'double' })}
-        >
-          Opslaan
-        </button>
-      </div>
-    </details>
+    <div className="form">
+      {room && (
+        <div className="row-controls">
+          <Segmented<Bed>
+            label={`Bed voor ${person.name}`}
+            value={room.double_bed ? 'double' : 'single'}
+            options={BEDS}
+            disabled={busy}
+            onChange={(b) => void run('set_room_bed', { p_room_id: room.id, p_double_bed: b === 'double' })}
+          />
+          <button className="btn btn-small btn-danger" disabled={busy} onClick={() => void run('leave_room', { p_trip_id: trip.id, p_person_id: person.id })}>
+            Niet meer delen
+          </button>
+        </div>
+      )}
+      <label>
+        {room ? 'Nog iemand erbij' : 'Deelt kamer met'}
+        <select aria-label={`${person.name} deelt kamer met`} value={withId} onChange={(e) => setWithId(e.target.value)}>
+          <option value="">Kies een persoon</option>
+          {households.map((h) => {
+            const own = options.filter((p) => p.household_id === h.id)
+            return own.length > 0 && (
+              <optgroup key={h.id} label={h.name}>
+                {own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </optgroup>
+            )
+          })}
+        </select>
+      </label>
+      {!room && <Segmented<Bed> label="Soort bed" value={bed} options={BEDS} onChange={setBed} />}
+      <button
+        className="btn btn-primary btn-small"
+        disabled={!withId || busy}
+        onClick={() => void run('share_room', { p_trip_id: trip.id, p_person_id: person.id, p_with_id: withId, p_double_bed: bed === 'double' })}
+      >
+        Opslaan
+      </button>
+    </div>
   )
 }

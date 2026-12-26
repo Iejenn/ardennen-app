@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import Segmented from '../components/Segmented'
 import { useFamily } from '../lib/family'
 import { facilityScores } from '../lib/rating'
 import type { VoteLevel } from '../lib/types'
 
+const LEVELS: { level: VoteLevel; label: string }[] = [
+  { level: 'nice', label: 'Leuk' },
+  { level: 'must', label: 'Moet' },
+]
+
 export default function WishesPage() {
   const { me, facilities, votes, isAdmin, save } = useFamily()
   const [name, setName] = useState('')
+  const [editing, setEditing] = useState(false) // beheerder: verwijderknoppen tonen
   const scores = new Map(facilityScores(facilities, votes).map((s) => [s.facility.id, s]))
 
   async function add(e: FormEvent) {
@@ -16,45 +21,50 @@ export default function WishesPage() {
 
   return (
     <>
-      <h1>Wensen</h1>
+      <div className="page-head">
+        <h1>Wensen</h1>
+        {isAdmin && <button className="btn btn-small" onClick={() => setEditing(!editing)}>{editing ? 'Klaar' : 'Lijst aanpassen'}</button>}
+      </div>
       <p className="muted">
-        Stem op wat jij belangrijk vindt. Huizen krijgen een score op basis van alle stemmen; “moet” telt drie keer zo
-        zwaar als “leuk”.
+        Tik aan wat jij belangrijk vindt; nog een keer tikken haalt je stem weg. “Moet” telt drie keer zo zwaar als “leuk”.
       </p>
-      <section className="card">
-        <ul className="rows">
-          {/* Vaste volgorde: anders verspringt de lijst terwijl je stemt */}
-          {facilities.map((f) => {
-            const s = scores.get(f.id)!
-            const mine = votes.find((v) => v.facility_id === f.id && v.profile_id === me.id)?.level ?? null
-            return (
-              <li key={f.id}>
-                <div>
-                  <strong>{f.name}</strong>
-                  <div className="muted small">{s.must} × moet, {s.nice} × leuk</div>
-                </div>
-                <div className="row-controls">
-                  <Segmented<VoteLevel | null>
-                    label={`Jouw stem voor ${f.name}`}
-                    value={mine}
-                    options={[{ value: 'must', label: 'Moet' }, { value: 'nice', label: 'Leuk' }, { value: null, label: 'Maakt niet uit' }]}
-                    onChange={(level) => void save('set_vote', { p_facility_id: f.id, p_level: level })}
-                  />
-                  {isAdmin && (
+      <ul className="tiles">
+        {/* Vaste volgorde: anders verspringt de lijst terwijl je stemt */}
+        {facilities.map((f) => {
+          const { must, nice } = scores.get(f.id)!
+          const mine = votes.find((v) => v.facility_id === f.id && v.profile_id === me.id)?.level
+          const total = [must && `${must}× moet`, nice && `${nice}× leuk`].filter(Boolean).join(', ')
+          return (
+            <li key={f.id} className={`tile ${mine ? 'is-on' : ''}`}>
+              <strong>{f.name}</strong>
+              <span className="muted small">{total || 'Nog geen stemmen'}</span>
+              {editing ? (
+                <button
+                  className="btn btn-small btn-danger tile-end"
+                  aria-label={`${f.name} verwijderen`}
+                  onClick={() => confirm(`"${f.name}" en alle stemmen erop verwijderen?`) && void save('delete_facility', { p_id: f.id })}
+                >
+                  Verwijderen
+                </button>
+              ) : (
+                <div className="segmented tile-end" role="group" aria-label={`Jouw stem voor ${f.name}`}>
+                  {LEVELS.map(({ level, label }) => (
                     <button
-                      className="btn btn-small btn-danger"
-                      aria-label={`${f.name} verwijderen`}
-                      onClick={() => confirm(`"${f.name}" en alle stemmen erop verwijderen?`) && void save('delete_facility', { p_id: f.id })}
+                      key={level}
+                      type="button"
+                      aria-pressed={mine === level}
+                      // Nog een keer tikken haalt je stem weg
+                      onClick={() => void save('set_vote', { p_facility_id: f.id, p_level: mine === level ? null : level })}
                     >
-                      ✕
+                      {label}
                     </button>
-                  )}
+                  ))}
                 </div>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+              )}
+            </li>
+          )
+        })}
+      </ul>
       <form className="card form" onSubmit={add}>
         <h2>Mis je iets?</h2>
         <div className="inline-form">

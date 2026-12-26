@@ -9,11 +9,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <NavLink to="/" className="brand">
+          <NavLink to="/" className="brand" aria-label="Ardennen, naar het begin">
             <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" />
-            Ardennen
+            <span>Ardennen</span>
           </NavLink>
-          <button className="btn btn-ghost btn-small" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>
           <nav className="nav">
             <NavLink to="/" end>Reizen</NavLink>
             <NavLink to="/wensen">Wensen</NavLink>
@@ -23,6 +22,10 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="content">{children}</main>
+      <footer className="footer">
+        <span>Ingelogd als {profile?.display_name}</span>
+        <button className="btn btn-link btn-small" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>
+      </footer>
     </>
   )
 }

@@ -71,7 +71,7 @@ function JoinHousehold() {
 }
 
 function HouseholdForm({ household, onDone }: { household?: Household; onDone?: () => void }) {
-  const { save } = useFamily()
+  const { isAdmin, save } = useFamily()
   const [name, setName] = useState(household?.name ?? '')
   const [pets, setPets] = useState(household?.pets ?? 0)
   const [notes, setNotes] = useState(household?.notes ?? '')
@@ -95,6 +95,15 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
       <div className="actions">
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>
         {onDone && <button type="button" className="btn" onClick={onDone}>Annuleren</button>}
+        {household && isAdmin && (
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => confirm(`${household.name} met alle personen en aanmeldingen verwijderen?`) && void save('delete_household', { p_id: household.id })}
+          >
+            Verwijderen
+          </button>
+        )}
       </div>
     </form>
   )
@@ -122,26 +131,26 @@ function HouseholdCard({ household }: { household: Household }) {
         {household.pets > 0 && `, ${count(household.pets, 'huisdier', 'huisdieren')}`}
       </p>
       {household.notes && <p className="notes">{household.notes}</p>}
-      <ul className="rows">
+      <ul className="tiles">
         {members.map((p) =>
           editing === p.id ? (
-            <li key={p.id}><PersonForm householdId={household.id} person={p} onDone={close} /></li>
+            <li key={p.id} className="tile-panel"><PersonForm householdId={household.id} person={p} onDone={close} /></li>
           ) : (
-            <li key={p.id}>
-              <div>
-                <strong>{p.name}</strong>{p.id === me.person_id && <> <span className="badge badge-good">Jij</span></>}
-                <div className="muted small">
-                  {p.is_child ? `Kind · ${SLEEP_LABELS.child[p.sleep]}` : p.sleep === 'own' ? SLEEP_LABELS.adult.own : 'Volwassene'}
-                  {p.needs_cot && ' · kinderbedje'}
-                  {p.id !== me.person_id && claimed.has(p.id) && ' · heeft een account'}
+            <li key={p.id} className="tile">
+              <strong>{p.name}{p.id === me.person_id && <> <span className="badge badge-good">Jij</span></>}</strong>
+              <span className="muted small">
+                {p.is_child ? `Kind, ${SLEEP_LABELS.child[p.sleep].toLowerCase()}` : p.sleep === 'own' ? SLEEP_LABELS.adult.own : 'Volwassene'}
+                {p.needs_cot && ', kinderbedje'}
+                {p.id !== me.person_id && claimed.has(p.id) && ', heeft een account'}
+              </span>
+              {canEdit && (
+                <div className="tile-end">
+                  {household.id === me.household_id && !me.person_id && !p.is_child && !claimed.has(p.id) && (
+                    <button className="btn btn-small" onClick={() => confirm(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Dit ben ik</button>
+                  )}
+                  <button className="tile-link" aria-label={`${p.name} aanpassen`} onClick={() => setEditing(p.id)}>Aanpassen</button>
                 </div>
-              </div>
-              <div className="row-controls">
-              {household.id === me.household_id && !me.person_id && !p.is_child && !claimed.has(p.id) && (
-                <button className="btn btn-small" onClick={() => confirm(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Dit ben ik</button>
               )}
-              {canEdit && <button className="btn btn-small" aria-label={`${p.name} aanpassen`} onClick={() => setEditing(p.id)}>Aanpassen</button>}
-              </div>
             </li>
           ),
         )}
@@ -149,14 +158,6 @@ function HouseholdCard({ household }: { household: Household }) {
       {editing === 'new' && <PersonForm householdId={household.id} onDone={close} />}
       <div className="actions">
         {canEdit && editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Persoon toevoegen</button>}
-        {isAdmin && (
-          <button
-            className="btn btn-small btn-danger"
-            onClick={() => confirm(`${household.name} met alle personen en aanmeldingen verwijderen?`) && void save('delete_household', { p_id: household.id })}
-          >
-            Gezin verwijderen
-          </button>
-        )}
       </div>
     </section>
   )
