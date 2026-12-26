@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import LoadingScreen from './components/LoadingScreen'
 import { useAuth } from './lib/auth'
 import { FamilyProvider, useFamily } from './lib/family'
 import { supabase, supabaseConfigured } from './lib/supabase'
@@ -11,6 +12,7 @@ import HouseholdsPage from './pages/HouseholdsPage'
 import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
+import OfflinePage from './pages/OfflinePage'
 import TripPage from './pages/TripPage'
 import TripsPage from './pages/TripsPage'
 import WishesPage from './pages/WishesPage'
@@ -49,7 +51,7 @@ function Home() {
 }
 
 export default function App() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, offline } = useAuth()
   const { pathname } = useLocation()
 
   // Voor het inloggen al: een verkeerde link is ook zonder account verkeerd
@@ -58,10 +60,11 @@ export default function App() {
   if (!supabaseConfigured) {
     return <Message title="Ardennen App" text="Bijna klaar! De app is nog niet aan de database gekoppeld." />
   }
-  if (loading) return <div className="center-screen muted">Laden…</div>
-  if (!session) return <LoginPage />
-  if (profile === undefined) return <div className="center-screen muted">Laden…</div>
-  if (profile === null) return <Message title="Profiel niet gevonden" text="Controleer je internet, of vraag de beheerder." logout />
+  if (loading) return <LoadingScreen />
+  // Zonder internet lijkt iemand soms uitgelogd; inloggen kan dan toch niet
+  if (!session) return navigator.onLine ? <LoginPage /> : <OfflinePage />
+  if (profile === undefined) return offline ? <OfflinePage /> : <LoadingScreen />
+  if (profile === null) return <Message title="Profiel niet gevonden" text="Vraag de beheerder om hulp." logout />
   if (profile.blocked) return <Message title="Account geblokkeerd" text="Neem contact op met de beheerder." logout />
   if (profile.role === 'gast') return <JoinPage />
 

@@ -7,6 +7,7 @@ type AuthState = {
   session: Session | null
   profile: Profile | null | undefined // undefined = nog aan het laden
   loading: boolean
+  offline: boolean // profiel ophalen mislukte door de verbinding
   refreshProfile: () => Promise<void>
 }
 
@@ -16,12 +17,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined)
   const [loading, setLoading] = useState(true)
+  const [offline, setOffline] = useState(false)
   const userId = session?.user.id
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return setProfile(undefined)
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    setProfile((data as Profile | null) ?? null)
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+    setOffline(Boolean(error))
+    // Even geen internet: houd het profiel dat we al hadden, anders verdwijnt de hele pagina
+    if (!error) setProfile((data as Profile | null) ?? null)
   }, [userId])
 
   useEffect(() => {
@@ -37,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshProfile()
   }, [refreshProfile])
 
-  return <AuthContext.Provider value={{ session, profile, loading, refreshProfile }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ session, profile, loading, offline, refreshProfile }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth(): AuthState {

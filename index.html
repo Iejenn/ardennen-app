@@ -20,7 +20,8 @@
     <title>Ardennen App</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Meteen zichtbaar, tot de app zelf geladen is (zelfde beeld als LoadingScreen.tsx) -->
+    <div id="root"><div class="loading-screen"><img src="%BASE_URL%icons/loading.svg" alt="Laden…" width="240" height="130" /><p>&nbsp;</p></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

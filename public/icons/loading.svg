@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 130">
+  <style>
+    .hills { animation: move 9s linear infinite } .road { animation: dash .7s linear infinite }
+    .car { animation: bump .5s ease-in-out infinite alternate } .wheel { animation: spin .7s linear infinite; transform-box: fill-box; transform-origin: center }
+    @keyframes move { to { transform: translateX(-240px) } } @keyframes dash { to { stroke-dashoffset: -36 } }
+    @keyframes bump { to { transform: translateY(-2.5px) } } @keyframes spin { to { transform: rotate(-360deg) } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+  </style>
+  <g class="hills" fill="#2f7d5b">
+    <path id="t" d="M22 104l16-30h-8l13-24h-6l11-22 11 22h-6l13 24h-8l16 30zM112 104l12-22h-6l10-18h-5l9-17 9 17h-5l10 18h-6l12 22zM178 104l14-26h-7l11-21h-5l10-19 10 19h-5l11 21h-7l14 26z"/>
+    <use href="#t" x="240"/>
+  </g>
+  <path class="road" d="M-36 112H276" stroke="#8a9a91" stroke-width="4" stroke-dasharray="22 14" stroke-linecap="round"/>
+  <g class="car">
+    <rect x="92" y="50" width="36" height="13" rx="3" fill="#8b5a2b"/><rect x="100" y="41" width="20" height="10" rx="2" fill="#b3321f"/>
+    <path d="M74 98V86q0-5 6-6l8-1 10-14q1-2 4-2h34q3 0 5 2l12 14 10 2q6 1 6 7v10z" fill="#f2c14e"/>
+    <path d="M97 79l8-11h12v11zM121 68h14l9 11h-23z" fill="#eaf4ef"/>
+  </g>
+  <g class="wheel"><circle cx="93" cy="99" r="10" fill="#1b2a23"/><path d="M93 93v12M87 99h12" stroke="#d3dcd6" stroke-width="2.5"/></g>
+  <g class="wheel"><circle cx="149" cy="99" r="10" fill="#1b2a23"/><path d="M149 93v12M143 99h12" stroke="#d3dcd6" stroke-width="2.5"/></g>
+</svg>

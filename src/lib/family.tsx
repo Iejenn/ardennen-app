@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import LoadingScreen from '../components/LoadingScreen'
+import OfflinePage from '../pages/OfflinePage'
 import { useAuth } from './auth'
 import { reasonText, rpc, supabase, type RpcResult } from './supabase'
 import type { Activity, ActivityVote, Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Photo, Plan, Profile, Room, RoomMember, Trip, Vote } from './types'
@@ -96,7 +98,7 @@ export function FamilyProvider({ me, children }: { me: Profile; children: ReactN
 
   return (
     <>
-      {error && (
+      {error && data && (
         <div className="toast" role="alert">
           {error}
           <button className="btn btn-small" onClick={() => { setError(null); void reload() }}>Oké</button>
@@ -107,7 +109,7 @@ export function FamilyProvider({ me, children }: { me: Profile; children: ReactN
           {children}
         </FamilyContext.Provider>
       ) : (
-        <p className="muted">Laden…</p>
+        error ? <OfflinePage /> : <LoadingScreen />
       )}
     </>
   )
