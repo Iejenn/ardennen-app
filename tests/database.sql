@@ -105,6 +105,33 @@ DO $$ BEGIN
 END $$;
 SELECT pg_temp.expect('wissen', public.delete_plan(:'plan'), 'ok');
 SELECT pg_temp.expect('lid hernoemt wens', public.rename_facility(:'fac','X'), 'not_allowed');
+SELECT pg_temp.expect('lid kiest huis', public.choose_house(:'house',true), 'not_allowed');
+SELECT pg_temp.expect('lid verwijdert reis', public.delete_trip(:'trip'), 'not_allowed');
+
+-- Lid B mag niet aan de spullen van A komen
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000003');
+SELECT pg_temp.expect('join', public.join_family(:'code'), 'ok');
+-- Foto's: bestanden in Storage, daarna in het album
+SELECT gen_random_uuid() AS ph \gset
+SELECT pg_temp.expect('foto zonder bestand', public.add_photo(:'ph',:'trip'), 'not_found');
+INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES ('trip-photos', :'trip' || '/' || :'ph' || '.jpg', auth.uid()::text), ('trip-photos', :'trip' || '/' || :'ph' || '_s.jpg', auth.uid()::text);
+SELECT pg_temp.expect('foto', public.add_photo(:'ph',:'trip'), 'ok');
+DO $$ BEGIN
+  BEGIN INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES ('trip-photos', 'rommel.jpg', auth.uid()::text); RAISE EXCEPTION 'foute naam mag'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES ('trip-photos', gen_random_uuid() || '/' || gen_random_uuid() || '.jpg', auth.uid()::text); RAISE EXCEPTION 'onbekende reis mag'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO public.trip_photos (id, trip_id) SELECT gen_random_uuid(), id FROM public.trips LIMIT 1; RAISE EXCEPTION 'direct in album mag'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT auth.uid() AS fotograaf \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM storage.objects) + (SELECT count(*) FROM public.trip_photos) = 0, 'gast ziet geen fotos'; END $$;
+SELECT pg_temp.act(CASE :'fotograaf' WHEN '00000000-0000-0000-0000-000000000002' THEN '00000000-0000-0000-0000-000000000003' ELSE '00000000-0000-0000-0000-000000000002' END);
+SELECT pg_temp.expect('ander wist foto', public.delete_photo(:'ph'), 'not_allowed');
+DELETE FROM storage.objects;
+DO $$ BEGIN ASSERT (SELECT count(*) FROM storage.objects) = 2, 'ander lid ziet bestanden en kan ze niet wissen'; END $$;
+SELECT pg_temp.act(:'fotograaf');
+DELETE FROM storage.objects;
+DO $$ BEGIN ASSERT (SELECT count(*) FROM storage.objects) = 0, 'eigen bestanden weg'; END $$;
+SELECT pg_temp.expect('eigen foto wissen', public.delete_photo(:'ph'), 'ok');
 -- Uitjes en stemmen
 SELECT pg_temp.expect('uitje', public.save_activity(NULL,'Kajakken','https://example.com'), 'ok');
 SELECT pg_temp.expect('dubbel uitje', public.save_activity(NULL,'kajakken'), 'already_exists');
@@ -121,6 +148,7 @@ SELECT pg_temp.expect('gast stemt', public.set_activity_vote(:'trip',:'act','joi
 DO $$ BEGIN ASSERT (SELECT count(*) FROM public.activities) + (SELECT count(*) FROM public.activity_votes) + (SELECT count(*) FROM public.trip_plans) = 0, 'gast ziet geen agenda'; END $$;
 SELECT CASE :'maker' WHEN '00000000-0000-0000-0000-000000000002' THEN '00000000-0000-0000-0000-000000000003' ELSE '00000000-0000-0000-0000-000000000002' END AS ander \gset
 SELECT pg_temp.act(:'ander');
+DO $$ BEGIN ASSERT public.is_member() AND NOT public.is_admin(), 'ander is gewoon lid'; END $$;
 SELECT pg_temp.expect('ander wist uitje', public.delete_activity(:'act'), 'not_allowed');
 SELECT pg_temp.act(:'maker');
 SELECT pg_temp.expect('maker wist uitje', public.delete_activity(:'act'), 'ok');
@@ -128,12 +156,6 @@ DO $$ BEGIN
   ASSERT (SELECT count(*) FROM public.activity_votes) = 0, 'stemmen mee weg';
   ASSERT (SELECT count(*) FROM public.trip_plans WHERE activity_id IS NULL) = 1, 'planning blijft staan';
 END $$;
-SELECT pg_temp.expect('lid kiest huis', public.choose_house(:'house',true), 'not_allowed');
-SELECT pg_temp.expect('lid verwijdert reis', public.delete_trip(:'trip'), 'not_allowed');
-
--- Lid B mag niet aan de spullen van A komen
-SELECT pg_temp.act('00000000-0000-0000-0000-000000000003');
-SELECT pg_temp.expect('join', public.join_family(:'code'), 'ok');
 SELECT pg_temp.expect('gezin van ander', public.save_household(:'ha','Hack'), 'not_allowed');
 SELECT pg_temp.expect('persoon van ander', public.delete_person(:'pa'), 'not_allowed');
 SELECT pg_temp.expect('aanmelding van ander', public.set_participation(:'trip',:'pa','no'), 'not_allowed');

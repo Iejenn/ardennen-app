@@ -102,3 +102,4 @@ export type Plan = {
 export type Activity = { id: string; name: string; url: string | null; notes: string | null; added_by: string | null }
 export type ActivityLevel = 'nice' | 'want' | 'join'
 export type ActivityVote = { trip_id: string; activity_id: string; profile_id: string; level: ActivityLevel }
+export type Photo = { id: string; trip_id: string; added_by: string | null; created_at: string }

@@ -3,22 +3,24 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Agenda from '../components/Agenda'
 import CostList from '../components/CostList'
 import HouseList from '../components/HouseList'
+import PhotoAlbum from '../components/PhotoAlbum'
 import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
 import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
+import { removePhotoFiles } from '../lib/photos'
 import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
-type Tab = 'people' | 'houses' | 'agenda' | 'costs'
+type Tab = 'people' | 'houses' | 'agenda' | 'costs' | 'photos'
 
 const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', maybe: 'Misschien', no: 'Gaat niet mee' }
 
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons, participation, rooms, roomMembers, plans, me, isAdmin, save } = useFamily()
+  const { trips, households, persons, participation, rooms, roomMembers, plans, photos, me, isAdmin, save } = useFamily()
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<Tab>(() => (location.hash === '#agenda' && plans ? 'agenda' : 'people'))
   const [includeMaybe, setIncludeMaybe] = useState(true)
@@ -55,7 +57,11 @@ export default function TripPage() {
               <button
                 className="btn btn-small btn-danger"
                 onClick={async () => {
-                  if (confirm(`"${trip.name}" met alle aanmeldingen en huizen verwijderen?`) && (await save('delete_trip', { p_id: trip.id })).ok) navigate('/')
+                  const album = (photos ?? []).filter((p) => p.trip_id === trip.id)
+                  if (!confirm(`"${trip.name}" met alle aanmeldingen, huizen${album.length ? ` en ${count(album.length, 'foto', "foto's")}` : ''} verwijderen?`)) return
+                  if (!(await save('delete_trip', { p_id: trip.id })).ok) return
+                  void removePhotoFiles(album) // bestanden gaan niet vanzelf mee
+                  navigate('/')
                 }}
               >
                 Verwijderen
@@ -65,15 +71,18 @@ export default function TripPage() {
         </div>
       )}
 
+      <div className="trip-tabs">
       <Segmented<Tab>
         label="Onderdeel van de reis"
         value={tab}
         options={[
           { value: 'people', label: 'Wie' }, { value: 'houses', label: 'Huizen' },
           ...(plans ? [{ value: 'agenda' as const, label: 'Agenda' }] : []), { value: 'costs', label: 'Kosten' },
+          ...(photos ? [{ value: 'photos' as const, label: "Foto's" }] : []),
         ]}
         onChange={setTab}
       />
+      </div>
 
       {tab === 'people' && (
         <>
@@ -126,6 +135,7 @@ export default function TripPage() {
       )}
       {tab === 'houses' && <HouseList trip={trip} needs={needs} pets={pets} householdIds={new Set(joiningHouseholds.map((h) => h.id))} />}
       {tab === 'agenda' && <Agenda trip={trip} />}
+      {tab === 'photos' && <PhotoAlbum trip={trip} />}
       {tab === 'costs' && <CostList trip={trip} />}
     </>
   )
