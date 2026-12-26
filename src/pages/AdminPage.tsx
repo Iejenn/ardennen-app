@@ -28,7 +28,7 @@ export default function AdminPage() {
       </section>
       <section className="card">
         <h2>Accounts</h2>
-        <p className="muted small">Heeft een partner al een gezin aangemaakt? Koppel het tweede account hier aan hetzelfde gezin.</p>
+        <p className="muted small">Heeft iemand de verkeerde naam gekozen? Zet het gezin op “Geen gezin”, dan kan die opnieuw kiezen.</p>
         <ul className="rows">{profiles.map((p) => <UserRow key={p.id} user={p} />)}</ul>
       </section>
     </>
@@ -36,7 +36,8 @@ export default function AdminPage() {
 }
 
 function UserRow({ user }: { user: Profile }) {
-  const { me, households, save } = useFamily()
+  const { me, households, persons, save } = useFamily()
+  const person = persons.find((p) => p.id === user.person_id)
   const self = user.id === me.id
   const update = (change: Partial<Profile>) => {
     const next = { ...user, ...change }
@@ -47,7 +48,7 @@ function UserRow({ user }: { user: Profile }) {
     <li>
       <div>
         <strong>{user.display_name}</strong>
-        <div className="muted small">{user.username}{user.blocked && ' · geblokkeerd'}</div>
+        <div className="muted small">{user.username}{person && ` · is ${person.name}`}{user.blocked && ' · geblokkeerd'}</div>
       </div>
       <div className="row-controls">
         <select aria-label={`Gezin van ${user.display_name}`} value={user.household_id ?? ''} onChange={(e) => update({ household_id: e.target.value || null })}>

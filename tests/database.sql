@@ -79,6 +79,11 @@ SELECT pg_temp.expect('uitgave van ander', public.save_expense(:'cost',:'trip','
 SELECT pg_temp.expect('uitgave van ander weg', public.delete_expense(:'cost'), 'not_allowed');
 SELECT public.save_household(NULL,'Gezin B')->>'id' AS hb \gset
 SELECT pg_temp.expect('wisselen van gezin', public.join_household(:'ha'), 'already_has_household');
+SELECT public.save_person(NULL,:'hb','B1',false,'shared')->>'id' AS pb \gset
+SELECT public.save_person(NULL,:'hb','B2',false,'shared')->>'id' AS pb2 \gset
+SELECT public.save_person(NULL,:'hb','Kind',true,'kids')->>'id' AS kid \gset
+SELECT pg_temp.expect('claim uit ander gezin', public.claim_person(:'pa'), 'already_linked');
+SELECT pg_temp.expect('claim eigen gezin', public.claim_person(:'pb'), 'ok');
 SELECT pg_temp.expect('persoon kapen', public.save_person(:'pa',:'hb','Hack',false,'own'), 'not_found');
 
 -- Beheerder kiest, verschuift de reis en blokkeert B
@@ -94,15 +99,29 @@ DO $$ BEGIN
 END $$;
 SELECT pg_temp.expect('reis weg', public.delete_trip(:'trip'), 'ok');
 SELECT pg_temp.expect('gezin nu wel weg', public.delete_household(:'ha'), 'ok');
-SELECT pg_temp.expect('blokkeer', public.admin_update_user('00000000-0000-0000-0000-000000000003','gast',true,NULL), 'ok');
+SELECT pg_temp.expect('blokkeer', public.admin_update_user('00000000-0000-0000-0000-000000000003','gast',true,:'hb'), 'ok');
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000003');
 SELECT pg_temp.expect('geblokkeerd terug', public.join_family(:'code'), 'not_allowed');
 
 -- Gast mag niet aansluiten, lid zonder gezin wel
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('gast claimt', public.claim_person(:'pb2'), 'not_allowed');
 SELECT pg_temp.expect('gast sluit aan', public.join_household(:'hb'), 'not_allowed');
 SELECT pg_temp.expect('join', public.join_family(:'code'), 'ok');
 SELECT pg_temp.expect('onbekend gezin', public.join_household(gen_random_uuid()), 'not_found');
+SELECT pg_temp.expect('onbekende persoon', public.claim_person(gen_random_uuid()), 'not_found');
+SELECT pg_temp.expect('kind claimen', public.claim_person(:'kid'), 'not_allowed');
+SELECT pg_temp.expect('al geclaimd', public.claim_person(:'pb'), 'already_claimed');
+SELECT pg_temp.expect('claim', public.claim_person(:'pb2'), 'ok');
+SELECT pg_temp.expect('tweede claim', public.claim_person(:'pb2'), 'already_linked');
+DO $$ BEGIN ASSERT (SELECT household_id IS NOT NULL FROM public.profiles WHERE id = auth.uid()), 'claim zet gezin'; END $$;
+-- Beheerder draait terug, daarna zelf bij een gezin aansluiten
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('zelfde gezin houdt persoon', public.admin_update_user('00000000-0000-0000-0000-000000000004','familielid',false,:'hb'), 'ok');
+DO $$ BEGIN ASSERT (SELECT person_id IS NOT NULL FROM public.profiles WHERE username = 'gast1'), 'persoon blijft'; END $$;
+SELECT pg_temp.expect('terugdraaien', public.admin_update_user('00000000-0000-0000-0000-000000000004','familielid',false,NULL), 'ok');
+DO $$ BEGIN ASSERT (SELECT person_id IS NULL FROM public.profiles WHERE username = 'gast1'), 'persoon vrij'; END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
 SELECT pg_temp.expect('sluit aan', public.join_household(:'hb'), 'ok');
 
 -- Zonder account: helemaal niets

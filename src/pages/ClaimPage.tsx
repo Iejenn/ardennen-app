@@ -1,0 +1,39 @@
+import { useState } from 'react'
+import { useFamily } from '../lib/family'
+import type { Person } from '../lib/types'
+
+// Eerste scherm na de familiecode: tik op je naam en je zit in het goede gezin
+export default function ClaimPage({ onSkip }: { onSkip: () => void }) {
+  const { households, persons, profiles, save } = useFamily()
+  const [busy, setBusy] = useState(false)
+  const claimed = new Set(profiles.map((p) => p.person_id))
+
+  async function claim(person: Person, household: string) {
+    if (!confirm(`Ben jij ${person.name} van ${household}?`)) return
+    setBusy(true)
+    await save('claim_person', { p_person_id: person.id })
+    setBusy(false)
+  }
+
+  return (
+    <>
+      <h1>Wie ben jij?</h1>
+      <p className="muted">Tik op je naam. Daarna kun je jezelf en je gezin aanmelden.</p>
+      {households.map((h) => {
+        const free = persons.filter((p) => p.household_id === h.id && !p.is_child && !claimed.has(p.id))
+        if (!free.length) return null
+        return (
+          <section className="card" key={h.id}>
+            <h2>{h.name}</h2>
+            <div className="actions">
+              {free.map((p) => (
+                <button key={p.id} className="btn" disabled={busy} onClick={() => void claim(p, h.name)}>{p.name}</button>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+      <button className="btn btn-link" onClick={onSkip}>Mijn naam staat er niet bij</button>
+    </>
+  )
+}

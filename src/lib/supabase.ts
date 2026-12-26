@@ -22,6 +22,8 @@ const REASONS: Record<string, string> = {
   invalid_dates: 'Deze datums passen niet bij de reis.',
   not_found: 'Dit bestaat niet (meer).',
   already_exists: 'Deze staat al in de lijst.',
+  already_claimed: 'Deze persoon is al gekozen door iemand anders. Vraag de beheerder.',
+  already_linked: 'Je hebt al een persoon of gezin gekozen. Vraag de beheerder om dit te wijzigen.',
   has_expenses: 'Dit gezin staat in de kosten van een reis en kan daarom niet weg.',
   cannot_change_self: 'Je kunt je eigen rol of blokkade niet aanpassen.',
 }

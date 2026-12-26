@@ -1,9 +1,11 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import { useAuth } from './lib/auth'
-import { FamilyProvider } from './lib/family'
+import { FamilyProvider, useFamily } from './lib/family'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import AdminPage from './pages/AdminPage'
+import ClaimPage from './pages/ClaimPage'
 import HouseholdsPage from './pages/HouseholdsPage'
 import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
@@ -20,6 +22,25 @@ function Message({ title, text, logout }: { title: string; text: string; logout?
         {logout && <button className="btn" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>}
       </div>
     </div>
+  )
+}
+
+// Startpagina: wie nog geen gezin heeft, kiest eerst zijn naam (als er nog namen vrij zijn)
+function Home() {
+  const { me, persons, profiles } = useFamily()
+  const [skipped, setSkipped] = useState(() => sessionStorage.getItem('claim-skipped') === '1')
+  const navigate = useNavigate()
+  const claimed = new Set(profiles.map((p) => p.person_id))
+  const canClaim = !me.household_id && persons.some((p) => !p.is_child && !claimed.has(p.id))
+  if (!canClaim || skipped) return <TripsPage />
+  return (
+    <ClaimPage
+      onSkip={() => {
+        sessionStorage.setItem('claim-skipped', '1')
+        setSkipped(true)
+        navigate('/gezinnen')
+      }}
+    />
   )
 }
 
@@ -40,7 +61,7 @@ export default function App() {
     <Layout>
       <FamilyProvider me={profile}>
         <Routes>
-          <Route path="/" element={<TripsPage />} />
+          <Route path="/" element={<Home />} />
           <Route path="/reis/:id" element={<TripPage />} />
           <Route path="/wensen" element={<WishesPage />} />
           <Route path="/gezinnen" element={<HouseholdsPage />} />

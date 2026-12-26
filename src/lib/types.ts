@@ -10,6 +10,7 @@ export type Profile = {
   role: Role
   blocked: boolean
   household_id: string | null
+  person_id?: string | null // welke persoon dit account is
 }
 
 export type Household = { id: string; name: string; pets: number; notes: string | null }

@@ -101,7 +101,8 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
 }
 
 function HouseholdCard({ household }: { household: Household }) {
-  const { me, persons, isAdmin, save } = useFamily()
+  const { me, persons, profiles, isAdmin, save } = useFamily()
+  const claimed = new Set(profiles.map((p) => p.person_id))
   const [editing, setEditing] = useState<string | null>(null) // 'household', 'new' of een persoon-id
   const members = persons.filter((p) => p.household_id === household.id)
   const canEdit = isAdmin || household.id === me.household_id
@@ -128,13 +129,19 @@ function HouseholdCard({ household }: { household: Household }) {
           ) : (
             <li key={p.id}>
               <div>
-                <strong>{p.name}</strong>
+                <strong>{p.name}</strong>{p.id === me.person_id && <> <span className="badge badge-good">Jij</span></>}
                 <div className="muted small">
                   {p.is_child ? `Kind · ${SLEEP_LABELS.child[p.sleep]}` : p.sleep === 'own' ? SLEEP_LABELS.adult.own : 'Volwassene'}
                   {p.needs_cot && ' · kinderbedje'}
+                  {p.id !== me.person_id && claimed.has(p.id) && ' · heeft een account'}
                 </div>
               </div>
+              <div className="row-controls">
+              {household.id === me.household_id && !me.person_id && !p.is_child && !claimed.has(p.id) && (
+                <button className="btn btn-small" onClick={() => confirm(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Dit ben ik</button>
+              )}
               {canEdit && <button className="btn btn-small" aria-label={`${p.name} aanpassen`} onClick={() => setEditing(p.id)}>Aanpassen</button>}
+              </div>
             </li>
           ),
         )}
