@@ -131,6 +131,7 @@ function Responses({ trip }: { trip: Trip }) {
   const { households, persons, participation } = useFamily()
   const status = new Map(participation.filter((p) => p.trip_id === trip.id).map((p) => [p.person_id, p.status]))
   const total = (s: ParticipationStatus) => persons.filter((p) => status.get(p.id) === s).length
+  const tone = (s: ParticipationStatus) => (total(s) ? `status-${s}` : undefined) // een nul blijft neutraal
   const pending = persons.filter((p) => !status.has(p.id))
   if (!persons.length) return null
 
@@ -138,9 +139,9 @@ function Responses({ trip }: { trip: Trip }) {
     <section className="card">
       <h2>Aanmeldingen</h2>
       <dl className="stats stats-4">
-        <div><dt>Ja</dt><dd>{total('yes')}</dd></div>
-        <div><dt>Misschien</dt><dd>{total('maybe')}</dd></div>
-        <div><dt>Nee</dt><dd>{total('no')}</dd></div>
+        <div><dt>Ja</dt><dd className={tone('yes')}>{total('yes')}</dd></div>
+        <div><dt>Misschien</dt><dd className={tone('maybe')}>{total('maybe')}</dd></div>
+        <div><dt>Nee</dt><dd className={tone('no')}>{total('no')}</dd></div>
         <div><dt>Nog open</dt><dd>{pending.length}</dd></div>
       </dl>
       {pending.length === 0 && <p className="muted">Iedereen heeft gereageerd.</p>}
@@ -184,7 +185,7 @@ function PersonTile({ trip, person, canEdit }: { trip: Trip; person: Person; can
       <li className={`tile ${open && joins ? 'is-open' : ''}`}>
         <strong>{person.name}</strong>
         {(!canEdit || !current || current.status === 'maybe') && (
-          <span className="muted small">{current ? STATUS_LABELS[current.status] : 'Nog niets ingevuld'}</span>
+          <span className={`small ${current ? `status-${current.status}` : 'muted'}`}>{current ? STATUS_LABELS[current.status] : 'Nog niets ingevuld'}</span>
         )}
         {joins && partly && <span className="muted small">{formatDay(arrives)} t/m {formatDay(leaves)}</span>}
         {joins && mates.length > 0 && <span className="muted small">Deelt kamer met {mates.join(', ')}</span>}

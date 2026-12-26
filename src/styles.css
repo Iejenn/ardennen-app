@@ -10,6 +10,13 @@
   --accent: #1c6b4c;
   --good: #1c6b4c;
   --danger: #b3321f;
+  /* Stoplicht voor ja / misschien / nee: vlak (beide thema's) en leesbare tekst */
+  --yes: #1f7a4d;
+  --maybe: #f2c14e;
+  --no: #b3321f;
+  --yes-text: #1f7a4d;
+  --maybe-text: #8a6100;
+  --no-text: #b3321f;
   --radius: 10px;
   color-scheme: light;
 }
@@ -24,6 +31,9 @@
     --accent: #7fcfa8;
     --good: #2c7455;
     --danger: #ff9480;
+    --yes-text: #7fcfa8;
+    --maybe-text: #f2c14e;
+    --no-text: #ff9480;
     color-scheme: dark;
   }
 }
@@ -102,6 +112,12 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .segmented button { font: inherit; font-size: 0.875rem; font-weight: 600; padding: 8px 12px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; }
 .segmented button + button { border-left: 1px solid var(--border); }
 .segmented button[aria-pressed='true'] { background: var(--primary); color: #fff; }
+.segmented button[aria-pressed='true'][data-value='yes'] { background: var(--yes); }
+.segmented button[aria-pressed='true'][data-value='maybe'] { background: var(--maybe); color: #1b2a23; }
+.segmented button[aria-pressed='true'][data-value='no'] { background: var(--no); }
+.status-yes { color: var(--yes-text); }
+.status-maybe { color: var(--maybe-text); }
+.status-no { color: var(--no-text); }
 .segmented button:focus-visible { outline-offset: -3px; }
 
 /* ---------- lijsten en cijfers ---------- */

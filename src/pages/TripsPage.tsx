@@ -52,8 +52,8 @@ function TripCard({ trip }: { trip: Trip }) {
       {left && <p className="countdown">{left}</p>}
       <dl className={`stats ${past ? '' : 'stats-4'}`}>
         <div><dt>Nachten</dt><dd>{daysBetween(trip.starts_on, trip.ends_on)}</dd></div>
-        <div><dt>{past ? 'Gingen mee' : 'Gaan mee'}</dt><dd>{total('yes')}</dd></div>
-        {!past && <div><dt>Misschien</dt><dd>{total('maybe')}</dd></div>}
+        <div><dt>{past ? 'Gingen mee' : 'Gaan mee'}</dt><dd className={total('yes') ? 'status-yes' : undefined}>{total('yes')}</dd></div>
+        {!past && <div><dt>Misschien</dt><dd className={total('maybe') ? 'status-maybe' : undefined}>{total('maybe')}</dd></div>}
         {!past && <div><dt>Nog open</dt><dd>{pending.length}</dd></div>}
       </dl>
       {chosen ? (
