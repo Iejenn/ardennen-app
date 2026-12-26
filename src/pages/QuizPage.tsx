@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Confetti from '../components/Confetti'
 import YearPicker from '../components/YearPicker'
 import { useFamily } from '../lib/family'
@@ -8,6 +8,7 @@ import { isActive } from '../lib/members'
 import { photoLinks, photoPaths } from '../lib/photos'
 import { quizYears, ranking, type QuizScore } from '../lib/quiz'
 import { reasonText, rpc } from '../lib/supabase'
+import ClaimPage from './ClaimPage'
 
 type Round = { round_id: string; photo_id: string; counts: boolean }
 type Result = { correct: boolean; year: number; trip: string; points: number }
@@ -17,7 +18,9 @@ const tilt = (id?: string) => (id ? (parseInt(id.slice(0, 2), 16) % 7) - 3 : -2)
 
 // Raad in welk jaar een foto is gemaakt. De server kiest de foto, kijkt na en telt de punten.
 export default function QuizPage() {
-  const { me, trips, persons, photos, reload } = useFamily()
+  const { me, trips, persons, profiles, photos, reload } = useFamily()
+  const navigate = useNavigate()
+  const [choosing, setChoosing] = useState(false) // bezig met "Wie ben jij?"
   const years = quizYears(trips, today())
   const [round, setRound] = useState<Round | null>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -27,6 +30,8 @@ export default function QuizPage() {
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const asked = useRef(false)
+  const claimed = new Set(profiles.map((p) => p.person_id))
+  const canClaim = persons.some((p) => isActive(p) && !p.is_child && !claimed.has(p.id) && (!me.household_id || p.household_id === me.household_id))
 
   const loadScores = useCallback(async () => {
     const r = await rpc('quiz_scores')
@@ -46,11 +51,15 @@ export default function QuizPage() {
   }, [])
 
   useEffect(() => {
-    if (asked.current) return
-    asked.current = true
     void loadScores()
-    if (me.person_id) void next()
-  }, [loadScores, next, me.person_id])
+  }, [loadScores])
+
+  // Net je naam gekozen? Dan begint de quiz meteen
+  useEffect(() => {
+    if (asked.current || !me.person_id) return
+    asked.current = true
+    void next()
+  }, [next, me.person_id])
 
   const photo = photos?.find((p) => p.id === round?.photo_id)
   useEffect(() => {
@@ -78,15 +87,28 @@ export default function QuizPage() {
     void loadScores()
   }
 
+  if (!me.person_id && choosing) return <ClaimPage onSkip={() => navigate('/gezinnen')} />
+
   const list = ranking(scores ?? [], persons.filter(isActive))
 
   return (
     <>
       <h1>Fotoquiz</h1>
       {!me.person_id ? (
-        <p className="notice">
-          Om mee te spelen moet de app weten wie je bent. Ga naar <Link to="/gezinnen">Gezinnen</Link> en tik bij je naam op “Dit ben ik”.
-        </p>
+        <section className="card">
+          <h2>Wie ben jij?</h2>
+          {canClaim ? (
+            <>
+              <p>Kies eerst je naam, dan houden we je punten bij.</p>
+              <button className="btn btn-primary" onClick={() => setChoosing(true)}>Kies je naam</button>
+            </>
+          ) : (
+            <>
+              <p>Je naam staat nog niet in de lijst. Voeg jezelf toe bij je gezin en tik daarna op “Dit ben ik”.</p>
+              <Link className="btn btn-primary btn-block" to="/gezinnen">Naar Gezinnen</Link>
+            </>
+          )}
+        </section>
       ) : problem === 'no_photos' ? (
         <p className="card">Er zijn nog te weinig foto's. Zet bij minstens twee oude reizen uit verschillende jaren foto's, dan kunnen we spelen. <Link to="/">Naar de reizen</Link></p>
       ) : problem ? (

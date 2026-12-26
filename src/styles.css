@@ -113,6 +113,7 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .btn { font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .btn:hover { border-color: var(--accent); }
 .btn:disabled { opacity: 0.6; cursor: default; }
+.btn-block { display: inline-block; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 .btn-danger { color: var(--danger); }
 .btn-link { background: none; border-color: transparent; color: var(--accent); }

@@ -5,8 +5,10 @@ import type { Person } from '../lib/types'
 
 // Eerste scherm na de familiecode: tik op je naam en je zit in het goede gezin
 export default function ClaimPage({ onSkip }: { onSkip: () => void }) {
-  const { households, persons, profiles, save } = useFamily()
+  const { me, households: all, persons, profiles, save } = useFamily()
   const [busy, setBusy] = useState(false)
+  // Wie al bij een gezin hoort, kan alleen iemand uit dat gezin zijn
+  const households = all.filter((h) => !me.household_id || h.id === me.household_id)
   const claimed = new Set(profiles.map((p) => p.person_id))
 
   async function claim(person: Person, household: string) {
