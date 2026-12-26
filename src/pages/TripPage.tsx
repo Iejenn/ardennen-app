@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Agenda from '../components/Agenda'
 import CostList from '../components/CostList'
+import FamilyCards from '../components/FamilyCards'
 import HouseList from '../components/HouseList'
 import PhotoAlbum from '../components/PhotoAlbum'
 import RoomShare from '../components/RoomShare'
@@ -40,7 +41,6 @@ export default function TripPage() {
   const joiningHouseholds = households.filter((h) => persons.some((p) => p.household_id === h.id && joining.has(p.id)))
   const needs = peakNeeds(trip, persons, participation, includeMaybe, rooms, roomMembers)
   const pets = joiningHouseholds.reduce((sum, h) => sum + h.pets, 0)
-  const sorted = [...households].sort((a, b) => Number(b.id === me.household_id) - Number(a.id === me.household_id))
 
   return (
     <>
@@ -107,32 +107,35 @@ export default function TripPage() {
       </section>
       <h2>Wie gaat er mee?</h2>
       {!persons.length && <p className="card">Er zijn nog geen personen. <Link to="/gezinnen">Vul je gezin in</Link>.</p>}
-      {sorted.map((h) => {
-        const members = persons.filter((p) => p.household_id === h.id)
-        if (!members.length) return null
-        const needed = peakNeeds(trip, members, participation, includeMaybe, rooms, roomMembers).rooms
-        // Een kamer die met een ander gezin wordt gedeeld telt bij beide gezinnen; zeg dat erbij
-        const mixed = members.some((p) => joining.has(p.id) && roommates(trip.id, p.id, roomMembers).some((x) => joining.has(x) && !members.some((m) => m.id === x)))
-        return (
-          <section className="card" key={h.id}>
-            <div className="page-head">
-              <h3>{h.name}</h3>
-              {needed > 0 && <span className="badge">{count(needed, 'kamer', 'kamers')}{mixed && ', deels gedeeld'}</span>}
-            </div>
-            {(isAdmin || h.id === me.household_id) && members.length > 1 && !members.every((p) => going.has(p.id)) && (
-              <button
-                className="btn btn-primary btn-small"
-                onClick={() => void save('set_household_participation', { p_trip_id: trip.id, p_household_id: h.id, p_status: 'yes' })}
-              >
-                Iedereen gaat mee
-              </button>
-            )}
-            <ul className="tiles">
-              {members.map((p) => <PersonTile key={p.id} trip={trip} person={p} persons={persons} canEdit={isAdmin || h.id === me.household_id} />)}
-            </ul>
-          </section>
-        )
-      })}
+      {persons.length > 0 && <p className="muted small">Tik op een naam om te kiezen: ja, misschien of nee.</p>}
+      <FamilyCards households={households.filter((h) => persons.some((p) => p.household_id === h.id))} ownId={me.household_id}>
+        {(h) => {
+          const members = persons.filter((p) => p.household_id === h.id)
+          const needed = peakNeeds(trip, members, participation, includeMaybe, rooms, roomMembers).rooms
+          // Een kamer die met een ander gezin wordt gedeeld telt bij beide gezinnen; zeg dat erbij
+          const mixed = members.some((p) => joining.has(p.id) && roommates(trip.id, p.id, roomMembers).some((x) => joining.has(x) && !members.some((m) => m.id === x)))
+          const canEdit = isAdmin || h.id === me.household_id
+          return (
+            <>
+              <div className="family-head">
+                <h3>{h.name}</h3>
+                {needed > 0 && <span className="muted small">{count(needed, 'kamer', 'kamers')}{mixed && ', deels gedeeld'}</span>}
+                {canEdit && members.length > 1 && !members.every((p) => going.has(p.id)) && (
+                  <button className="tile-link" aria-label={`Iedereen van ${h.name} gaat mee`} onClick={() => void save('set_household_participation', { p_trip_id: trip.id, p_household_id: h.id, p_status: 'yes' })}>
+                    Iedereen mee
+                  </button>
+                )}
+              </div>
+              <SignUps
+                trip={trip}
+                members={members}
+                persons={persons}
+                canEdit={canEdit}
+              />
+            </>
+          )
+        }}
+      </FamilyCards>
         </>
       )}
       {tab === 'houses' && <HouseList trip={trip} needs={needs} pets={pets} householdIds={new Set(joiningHouseholds.map((h) => h.id))} />}
@@ -168,74 +171,99 @@ function Responses({ trip, persons }: { trip: Trip; persons: Person[] }) {
         </p>
       )}
       {pending.length > 0 && (
-        <div className="small">
-          <p className="muted">Nog niet gereageerd:</p>
+        <details className="small">
+          <summary>Wie moet er nog reageren?</summary>
           {households.map((h) => {
             const names = pending.filter((p) => p.household_id === h.id).map((p) => p.name)
             return names.length > 0 && <p key={h.id}>{h.name}: {names.join(', ')}</p>
           })}
-        </div>
+        </details>
       )}
     </section>
   )
 }
 
-function PersonTile({ trip, person, persons, canEdit }: { trip: Trip; person: Person; persons: Person[]; canEdit: boolean }) {
-  const { households, participation, roomMembers, save } = useFamily()
-  const [open, setOpen] = useState(false)
+const MARKS: Record<ParticipationStatus, string> = { yes: '✓', maybe: '?', no: '✕' }
+
+// Eén gezin als kleine labels, gekleurd naar het antwoord. Tik op een label voor ja/nee, dagen en kamer.
+function SignUps({ trip, members, persons, canEdit }: { trip: Trip; members: Person[]; persons: Person[]; canEdit: boolean }) {
+  const { households, participation, roomMembers } = useFamily()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const open = members.find((p) => p.id === openId)
+  const answer = (p: Person) => participation.find((x) => x.trip_id === trip.id && x.person_id === p.id)
+
+  // Alleen wat afwijkt: kortere dagen of een kamer delen
+  const details = members.flatMap((p) => {
+    const x = answer(p)
+    if (!x || x.status === 'no') return []
+    const from = x.arrives_on ?? trip.starts_on
+    const to = x.leaves_on ?? trip.ends_on
+    const mates = roommates(trip.id, p.id, roomMembers).flatMap((id) => {
+      const mate = persons.find((m) => m.id === id)
+      if (!mate) return [] // gaat niet meer mee
+      return mate.household_id === p.household_id ? mate.name : `${mate.name} (${households.find((h) => h.id === mate.household_id)?.name})`
+    })
+    const parts = [
+      ...(from !== trip.starts_on || to !== trip.ends_on ? [`${formatDay(from)} t/m ${formatDay(to)}`] : []),
+      ...(mates.length ? [`deelt kamer met ${mates.join(', ')}`] : []),
+    ]
+    return parts.length ? [{ id: p.id, text: `${p.name}: ${parts.join(', ')}` }] : []
+  })
+
+  return (
+    <>
+      <ul className="chips">
+        {members.map((p) => {
+          const status = answer(p)?.status
+          const label = <>{status && <span aria-hidden="true">{MARKS[status]}</span>}{p.name}</>
+          const spoken = status ? STATUS_LABELS[status] : 'Nog niets ingevuld'
+          return (
+            <li key={p.id}>
+              {canEdit
+                ? <button className={`chip is-${status ?? 'open'}`} aria-label={`Aanmelding van ${p.name}: ${spoken}`} aria-expanded={openId === p.id} onClick={() => setOpenId(openId === p.id ? null : p.id)}>{label}</button>
+                : <span className={`chip is-${status ?? 'open'}`} role="img" aria-label={`${p.name}: ${spoken}`}>{label}</span>}
+            </li>
+          )
+        })}
+      </ul>
+      {details.map((d) => <p key={d.id} className="muted small">{d.text}</p>)}
+      {canEdit && open && <SignUpForm key={open.id} trip={trip} person={open} persons={persons} onClose={() => setOpenId(null)} />}
+    </>
+  )
+}
+
+function SignUpForm({ trip, person, persons, onClose }: { trip: Trip; person: Person; persons: Person[]; onClose: () => void }) {
+  const { participation, save } = useFamily()
   const current = participation.find((p) => p.trip_id === trip.id && p.person_id === person.id)
   const arrives = current?.arrives_on ?? trip.starts_on
   const leaves = current?.leaves_on ?? trip.ends_on
-  const joins = current && current.status !== 'no'
-  const partly = arrives !== trip.starts_on || leaves !== trip.ends_on
-  const mates = roommates(trip.id, person.id, roomMembers).flatMap((id) => {
-    const mate = persons.find((p) => p.id === id)
-    if (!mate) return [] // gaat niet meer mee
-    return mate.household_id === person.household_id ? mate.name : `${mate.name} (${households.find((h) => h.id === mate.household_id)?.name})`
-  })
-
   const update = (status: ParticipationStatus, from = arrives, to = leaves) =>
     void save('set_participation', { p_trip_id: trip.id, p_person_id: person.id, p_status: status, p_arrives_on: from, p_leaves_on: to })
 
   return (
-    <>
-      <li className={`tile ${open && joins ? 'is-open' : ''}`}>
-        <strong>{person.name}</strong>
-        {(!canEdit || !current || current.status === 'maybe') && (
-          <span className={`small ${current ? `status-${current.status}` : 'muted'}`}>{current ? STATUS_LABELS[current.status] : 'Nog niets ingevuld'}</span>
-        )}
-        {joins && partly && <span className="muted small">{formatDay(arrives)} t/m {formatDay(leaves)}</span>}
-        {joins && mates.length > 0 && <span className="muted small">Deelt kamer met {mates.join(', ')}</span>}
-        {canEdit && (
-          <div className="tile-end">
-            <Segmented<ParticipationStatus | null>
-              label={`Gaat ${person.name} mee?`}
-              value={current?.status ?? null}
-              options={[{ value: 'yes', label: 'Ja' }, { value: 'maybe', label: '?', title: 'Misschien' }, { value: 'no', label: 'Nee' }]}
-              onChange={(s) => s && update(s)}
-            />
-            {joins && (
-              <button className="tile-link" aria-expanded={open} aria-label={`Dagen en kamer van ${person.name}`} onClick={() => setOpen(!open)}>
-                {open ? 'Sluiten' : 'Dagen & kamer'}
-              </button>
-            )}
-          </div>
-        )}
-      </li>
-      {canEdit && joins && open && (
-        <li className="tile-panel">
-          <h4>{person.name}</h4>
+    <div className="form subform">
+      <div className="page-head">
+        <h4>Gaat {person.name} mee?</h4>
+        <button type="button" className="tile-link" onClick={onClose}>Sluiten</button>
+      </div>
+      <Segmented<ParticipationStatus | null>
+        label={`Gaat ${person.name} mee?`}
+        value={current?.status ?? null}
+        options={[{ value: 'yes', label: 'Ja' }, { value: 'maybe', label: 'Misschien' }, { value: 'no', label: 'Nee' }]}
+        onChange={(s) => s && update(s)}
+      />
+      {current && current.status !== 'no' && (
+        <>
           <div className="grid-2">
             <label>Aankomst<DayPick value={arrives} label={`Aankomst ${person.name}`} from={trip.starts_on} to={addDays(leaves, -1)} onPick={(d) => update(current.status, d, leaves)} /></label>
             <label>Vertrek<DayPick value={leaves} label={`Vertrek ${person.name}`} from={addDays(arrives, 1)} to={trip.ends_on} onPick={(d) => update(current.status, arrives, d)} /></label>
           </div>
           <RoomShare trip={trip} person={person} persons={persons} />
-        </li>
+        </>
       )}
-    </>
+    </div>
   )
 }
-
 
 // Keuzelijst in plaats van een datumveld: zo kun je alleen dagen binnen de reis kiezen
 function DayPick({ value, label, from, to, onPick }: { value: string; label: string; from: string; to: string; onPick: (d: string) => void }) {

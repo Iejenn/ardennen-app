@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import FamilyCards from '../components/FamilyCards'
 import { FormerMembers, removeText, StopForm } from '../components/FormerMembers'
 import MoveForm from '../components/MoveForm'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
-import { familyBranches, isActive, isFormer, withDescendants } from '../lib/members'
+import { isActive, isFormer, withDescendants } from '../lib/members'
 import { householdNeeds } from '../lib/rooms'
 import type { Household, Person, Sleep } from '../lib/types'
 
@@ -19,10 +20,7 @@ export default function HouseholdsPage() {
   const { me, households, persons, isAdmin } = useFamily()
   const [adding, setAdding] = useState(false)
   const own = households.filter((h) => h.id === me.household_id)
-  const branches = familyBranches(households.filter((h) => h.id === me.household_id || !isFormer(h, persons)), me.household_id)
-  // Eigen tak en takken met kinderen elk in een kaart; de losse gezinnen samen in één kaart
-  const alone = branches.filter((b) => b.length === 1 && b[0].household.id !== me.household_id)
-  const cards = [...branches.filter((b) => !alone.includes(b)), alone.flat()].filter((c) => c.length > 0)
+  const shown = households.filter((h) => h.id === me.household_id || !isFormer(h, persons))
 
   return (
     <>
@@ -43,11 +41,7 @@ export default function HouseholdsPage() {
         </>
       )}
       {adding && <HouseholdForm onDone={() => setAdding(false)} />}
-      {cards.map((card) => (
-        <section key={card[0].household.id} className="card families">
-          {card.map(({ household, depth }) => <HouseholdRow key={household.id} household={household} depth={depth} />)}
-        </section>
-      ))}
+      <FamilyCards households={shown} ownId={me.household_id}>{(h) => <HouseholdRow household={h} />}</FamilyCards>
       <FormerMembers />
     </>
   )
@@ -145,7 +139,7 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
 }
 
 // Eén gezin in een paar regels: naam, en iedereen als klein label. Tik op een label om diegene aan te passen.
-function HouseholdRow({ household, depth }: { household: Household; depth: number }) {
+function HouseholdRow({ household }: { household: Household }) {
   const { me, persons, profiles, isAdmin, save } = useFamily()
   const claimed = new Set(profiles.map((p) => p.person_id))
   const [editing, setEditing] = useState<string | null>(null) // 'household', 'new' of een persoon-id
@@ -158,8 +152,7 @@ function HouseholdRow({ household, depth }: { household: Household; depth: numbe
   const free = household.id === me.household_id && !me.person_id ? members.filter((p) => !p.is_child && !claimed.has(p.id)) : []
 
   return (
-    // Hooguit drie stapjes inspringen, anders blijft er op een telefoon niets over
-    <div className={depth ? 'family is-below' : 'family'} style={{ marginLeft: Math.max(0, Math.min(depth, 3) - 1) * 16 }}>
+    <>
       <div className="family-head">
         <h2>{household.name}</h2>
         <span className="muted small">
@@ -198,7 +191,7 @@ function HouseholdRow({ household, depth }: { household: Household; depth: numbe
       {editing === 'household' && <HouseholdForm household={household} onDone={close} />}
       {/* key: wissel je van label, dan moet het formulier de gegevens van die persoon laden */}
       {(person || editing === 'new') && <PersonForm key={editing} householdId={household.id} person={person} onDone={close} />}
-    </div>
+    </>
   )
 }
 

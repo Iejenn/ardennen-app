@@ -42,6 +42,13 @@ export function familyBranches(households: Household[], ownId: string | null): B
   return branches.sort((a, b) => order(a) - order(b))
 }
 
+// Zelfde takken, verdeeld over kaarten: de losse gezinnen samen in één kaart, dat scheelt ruimte
+export function familyCards(households: Household[], ownId: string | null): Branch[][] {
+  const branches = familyBranches(households, ownId)
+  const alone = branches.filter((b) => b.length === 1 && b[0].household.id !== ownId)
+  return [...branches.filter((b) => !alone.includes(b)), alone.flat()].filter((card) => card.length > 0)
+}
+
 // Dit gezin en alles wat eronder hangt: daar kan het zelf niet bij horen
 export const withDescendants = (id: string, households: Household[]): Set<string> => {
   const found = new Set([id])
