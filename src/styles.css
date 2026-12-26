@@ -166,6 +166,9 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .photos button { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--border); cursor: pointer; }
 .photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .content section > dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0b0f0d; color: #fff; }
+.memory { height: 190px; border-radius: 8px; overflow: hidden; background: var(--border); }
+.memory img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.memory img[hidden] { display: none; }
 .viewer-close { position: absolute; z-index: 1; top: calc(12px + env(safe-area-inset-top)); right: 12px; }
 .viewer-strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; outline: none; }
 .viewer figure { flex: 0 0 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; }

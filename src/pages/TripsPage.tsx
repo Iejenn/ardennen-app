@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import TripForm from '../components/TripForm'
+import TripMemory from '../components/TripMemory'
 import { useFamily } from '../lib/family'
 import { count, countdown, daysBetween, formatRange, replyTime, today } from '../lib/format'
 import type { ParticipationStatus, Trip } from '../lib/types'
@@ -34,7 +35,7 @@ export default function TripsPage() {
 }
 
 function TripCard({ trip }: { trip: Trip }) {
-  const { me, persons, participation, houses } = useFamily()
+  const { me, persons, participation, houses, photos } = useFamily()
   const own = participation.filter((p) => p.trip_id === trip.id)
   const total = (s: ParticipationStatus) => own.filter((p) => p.status === s).length
   const answered = new Set(own.map((p) => p.person_id))
@@ -43,10 +44,12 @@ function TripCard({ trip }: { trip: Trip }) {
   const waiting = !past && pending.some((p) => p.household_id === me.household_id)
   const tripHouses = houses.filter((h) => h.trip_id === trip.id)
   const chosen = tripHouses.find((h) => h.chosen)
+  const album = past ? (photos ?? []).filter((p) => p.trip_id === trip.id) : []
   const left = countdown(trip.starts_on, trip.ends_on)
 
   return (
     <Link to={`/reis/${trip.id}`} className="card card-link">
+      {album.length > 0 && <TripMemory tripId={trip.id} photos={album} />}
       <h2>{trip.name}</h2>
       <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
       {left && <p className="countdown">{left}</p>}

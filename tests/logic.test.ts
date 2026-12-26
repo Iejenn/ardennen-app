@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
 import { isBotCheck, parseHouse, parsePage } from '../src/lib/houseImport.ts'
+import { pickOther } from '../src/lib/pick.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
 import { householdNeeds, needsFor, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
 
@@ -144,6 +145,13 @@ test('hele pagina geplakt: alleen aantallen, geen wensen uit het menu', () => {
 test('controlepagina tegen bots wordt herkend', () => {
   assert.equal(isBotCheck({ head: 'Bot Detection Please wait while we check if you are a Human' }), true)
   assert.equal(isBotCheck({ head: 'Luxevilla voor 14 personen in Durbuy' }), false)
+})
+
+test('terugblikfoto: nooit twee keer dezelfde achter elkaar, tenzij er maar één is', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+  assert.deepEqual([0, 0.5, 0.99].map((r) => pickOther(list, 'a', () => r)?.id), ['b', 'c', 'c'])
+  assert.equal(pickOther([{ id: 'a' }], 'a')?.id, 'a')
+  assert.equal(pickOther([], null), undefined)
 })
 
 test('plaats voor het weer: huis, dan bestemming, dan het midden van de Ardennen', () => {
