@@ -136,18 +136,23 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .stats-4 { grid-template-columns: repeat(4, 1fr); }
 
 /* ---------- agenda ---------- */
-.day { padding: 12px 14px; }
+/* Rij die je opzij veegt, tot aan de schermrand. De volgende kaart piept erbij. */
+.strip { display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; overscroll-behavior-x: contain; list-style: none; }
+.strip > * { flex: 0 0 auto; scroll-snap-align: start; }
+.strip > .tile { width: min(290px, 80vw); }
+.day { width: 190px; padding: 12px; display: flex; flex-direction: column; }
 .day.is-today { border-color: var(--accent); }
 .day h3::first-letter { text-transform: uppercase; }
-.card.day > .plans { margin-top: 8px; }
+.card.day > * + * { margin-top: 4px; }
 .weather { white-space: nowrap; }
 .plans { list-style: none; padding: 0; margin: 0; }
-.plan { font: inherit; color: inherit; text-align: left; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); padding: 8px 0; cursor: pointer; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: baseline; overflow-wrap: anywhere; }
+.plan { font: inherit; color: inherit; text-align: left; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); padding: 8px 0; cursor: pointer; display: flex; flex-direction: column; line-height: 1.35; overflow-wrap: anywhere; }
+.plan[aria-pressed='true'] strong { color: var(--accent); }
 .plan-kind { font-size: 0.8rem; color: var(--muted); }
 .plan-kind.is-activity { color: var(--accent); }
-.plan-notes { display: block; }
-.day-actions { display: flex; gap: 20px; }
-.card.day > .day-actions { margin-top: 2px; }
+.plan-form { scroll-margin: 72px 0 16px; }
+.day-actions { display: flex; gap: 16px; }
+.card.day > .day-actions { margin-top: auto; padding-top: 4px; }
 
 /* ---------- tegels ---------- */
 /* dense: een opengeklapt paneel komt onder de rij, de buurtegel blijft ernaast staan */
@@ -159,10 +164,8 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .tile > .tile-end { margin-top: auto; }
 .tile .segmented { width: 100%; }
 .tile .segmented button { flex: 1; padding: 8px 4px; }
-.tiles-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
 .tile-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
 .tile-planned { font-weight: 600; color: var(--yes-text); }
-.tile-end > .tile-panel { margin-top: 10px; }
 a.tile-link { text-decoration: none; }
 .tile-link { font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--accent); background: none; border: 0; padding: 8px 0 2px; cursor: pointer; text-align: left; }
 .tile-panel { grid-column: 1 / -1; padding: 14px; border-radius: 8px; background: var(--bg); display: flex; flex-direction: column; gap: 14px; }

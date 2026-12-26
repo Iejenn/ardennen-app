@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useFamily } from '../lib/family'
 import { addDays, daysBetween, formatDay, today } from '../lib/format'
@@ -36,20 +36,25 @@ export default function Agenda({ trip }: { trip: Trip }) {
   const planned = evenings.filter((d) => own.some((p) => p.day === d && p.kind === 'dinner')).length
   const weatherFrom = addDays(trip.starts_on, 1 - FORECAST_DAYS)
 
-  const form = editing && <PlanForm key={`${editing.plan?.id}-${editing.activity?.id}-${editing.day}-${editing.kind}`} trip={trip} days={days} editing={editing} onDone={() => setEditing(null)} />
-  const row = (p: Plan) =>
-    editing?.plan?.id === p.id ? <li key={p.id} className="tile-panel">{form}</li> : (
-      <li key={p.id}>
-        <button className="plan" onClick={() => setEditing({ plan: p, day: p.day, kind: p.kind })}>
-          <span className={`plan-kind ${p.kind === 'activity' ? 'is-activity' : ''}`}>{kindOf(p.kind).label}{p.starts_at && ` ${p.starts_at.slice(0, 5)}`}</span>
-          <span>
-            <strong>{p.title}</strong>
-            {p.household_id && <span className="muted small"> · {households.find((h) => h.id === p.household_id)?.name}</span>}
-            {p.notes && <span className="muted small notes plan-notes">{p.notes}</span>}
-          </span>
-        </button>
-      </li>
-    )
+  // Bij openen en na opslaan staat de juiste dag in beeld; alleen opzij, de pagina zelf blijft staan
+  const strip = useRef<HTMLDivElement>(null)
+  const showDay = (day: string) => {
+    const box = strip.current
+    const card = box?.querySelector<HTMLElement>(`[data-day="${day}"]`)
+    if (box && card) box.scrollTo({ left: card.offsetLeft - box.offsetLeft - 16 })
+  }
+  useEffect(() => { showDay(today()) }, [])
+
+  const row = (p: Plan) => (
+    <li key={p.id}>
+      <button className="plan" aria-pressed={editing?.plan?.id === p.id} onClick={() => setEditing({ plan: p, day: p.day, kind: p.kind })}>
+        <span className={`plan-kind ${p.kind === 'activity' ? 'is-activity' : ''}`}>{kindOf(p.kind).label}{p.starts_at && ` ${p.starts_at.slice(0, 5)}`}</span>
+        <strong>{p.title}</strong>
+        {p.household_id && <span className="muted small">{households.find((h) => h.id === p.household_id)?.name}</span>}
+        {p.notes && <span className="muted small">{p.notes}</span>}
+      </button>
+    </li>
+  )
 
   return (
     <section>
@@ -57,39 +62,32 @@ export default function Agenda({ trip }: { trip: Trip }) {
         <h2>Agenda</h2>
         <span className="badge">{planned} van {evenings.length} avonden eten gepland</span>
       </div>
-      <p className="muted small">
-        {trip.ends_on < today() ? 'Zo zag de week eruit.'
-          : failed ? 'Het weer kon niet geladen worden.'
-          : forecast ? <>Weer voor {forecast.place}, via <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Verder dan een week vooruit is het een grove schatting.</>
-          : weatherFrom > today() ? `Het weer verschijnt hier vanaf ${formatDay(weatherFrom)}.`
-          : 'Weer laden…'}
-      </p>
-      <Ideas
-        trip={trip}
-        plans={own}
-        form={form}
-        editingId={editing?.activity?.id}
-        onPlan={(activity) => setEditing({ activity, day: trip.starts_on, kind: 'activity' })}
-      />
-      {days.map((day) => {
-        const list = own.filter((p) => p.day === day)
-        const add = (kind: PlanKind) => setEditing({ day, kind })
-        return (
-          <section key={day} className={`card day ${day === today() ? 'is-today' : ''}`}>
-            <div className="page-head">
+      <div className="strip" ref={strip} role="region" aria-label="Dagen van de reis" tabIndex={0}>
+        {days.map((day) => {
+          const list = own.filter((p) => p.day === day)
+          const add = (kind: PlanKind) => setEditing({ day, kind })
+          return (
+            <section key={day} data-day={day} className={`card day ${day === today() ? 'is-today' : ''}`}>
               <h3>{formatDay(day)}{day === today() && <span className="muted small"> vandaag</span>}</h3>
               {forecast?.days[day] && <DayWeather w={forecast.days[day]} />}
-            </div>
-            {list.length > 0 && <ul className="plans">{list.map(row)}</ul>}
-            {editing && !editing.plan && !editing.activity && editing.day === day ? <div className="tile-panel">{form}</div> : (
+              <ul className="plans">{list.map(row)}</ul>
               <div className="day-actions">
                 <button className="tile-link" aria-label={`Eten toevoegen op ${formatDay(day)}`} onClick={() => add(list.some((p) => p.kind === 'dinner') ? 'lunch' : 'dinner')}>+ Eten</button>
                 <button className="tile-link" aria-label={`Activiteit toevoegen op ${formatDay(day)}`} onClick={() => add('activity')}>+ Activiteit</button>
               </div>
-            )}
-          </section>
-        )
-      })}
+            </section>
+          )
+        })}
+      </div>
+      {editing && (
+        <PlanForm
+          key={`${editing.plan?.id}-${editing.activity?.id}-${editing.day}-${editing.kind}`}
+          trip={trip}
+          days={days}
+          editing={editing}
+          onDone={(day) => { setEditing(null); if (day) showDay(day) }}
+        />
+      )}
       {outside.length > 0 && (
         <section className="card">
           <h3>Valt buiten de reisdagen</h3>
@@ -97,27 +95,34 @@ export default function Agenda({ trip }: { trip: Trip }) {
           <ul className="plans">{outside.map(row)}</ul>
         </section>
       )}
+      <Ideas trip={trip} plans={own} onPlan={(activity) => setEditing({ activity, day: trip.starts_on, kind: 'activity' })} />
+      <p className="muted small">
+        {trip.ends_on < today() ? 'Zo zag de week eruit.'
+          : failed ? 'Het weer kon niet geladen worden.'
+          : forecast ? <>Weer voor {forecast.place}, via <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Verder dan een week vooruit is het een grove schatting.</>
+          : weatherFrom > today() ? `Het weer verschijnt bij de dagen vanaf ${formatDay(weatherFrom)}.`
+          : 'Weer laden…'}
+      </p>
     </section>
   )
 }
 
 // Uitjes uit de lijst: per reis stemmen en van daaruit inplannen
-type IdeasProps = { trip: Trip; plans: Plan[]; form: ReactNode; editingId?: string; onPlan: (a: Activity) => void }
+type IdeasProps = { trip: Trip; plans: Plan[]; onPlan: (a: Activity) => void }
 
-function Ideas({ trip, plans, form, editingId, onPlan }: IdeasProps) {
+function Ideas({ trip, plans, onPlan }: IdeasProps) {
   const { me, profiles, activities, activityVotes, save } = useFamily()
-  const [open, setOpen] = useState(trip.starts_on > today()) // tijdens de reis telt vooral het schema
   if (!activities || trip.ends_on < today()) return null
 
   return (
-    <section className="card">
+    <>
       <div className="page-head">
         <h3>Waar hebben we zin in?</h3>
-        {activities.length > 0 && <button className="tile-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Inklappen' : `Toon ${activities.length}`}</button>}
+        <Link to="/uitjes" className="tile-link">Uitje toevoegen</Link>
       </div>
-      {!activities.length && <p className="muted small">Nog geen uitjes om op te stemmen. <Link to="/uitjes">Voeg er een toe</Link>.</p>}
-      {open && activities.length > 0 && (
-        <ul className="tiles tiles-wide">
+      {!activities.length && <p className="muted small">Nog geen uitjes om op te stemmen.</p>}
+      {activities.length > 0 && (
+        <ul className="strip" aria-label="Uitjes" tabIndex={0}>
           {activities.map((a) => {
             const votes = activityVotes.filter((v) => v.trip_id === trip.id && v.activity_id === a.id)
             const mine = votes.find((v) => v.profile_id === me.id)?.level
@@ -143,20 +148,18 @@ function Ideas({ trip, plans, form, editingId, onPlan }: IdeasProps) {
                       </button>
                     ))}
                   </div>
-                  {editingId === a.id ? <div className="tile-panel">{form}</div> : (
-                    <div className="tile-links">
-                      {planned.length > 0 && <span className="small tile-planned">Gepland op {planned.map((p) => formatDay(p.day)).join(', ')}</span>}
-                      <button className="tile-link" aria-label={`${a.name} inplannen`} onClick={() => onPlan(a)}>{planned.length ? 'Nog een keer' : 'Inplannen'}</button>
-                      {a.url && <a className="tile-link" href={a.url} target="_blank" rel="noopener noreferrer">Bekijk</a>}
-                    </div>
-                  )}
+                  <div className="tile-links">
+                    {planned.length > 0 && <span className="small tile-planned">Gepland op {planned.map((p) => formatDay(p.day)).join(', ')}</span>}
+                    <button className="tile-link" aria-label={`${a.name} inplannen`} onClick={() => onPlan(a)}>{planned.length ? 'Nog een keer' : 'Inplannen'}</button>
+                    {a.url && <a className="tile-link" href={a.url} target="_blank" rel="noopener noreferrer">Bekijk</a>}
+                  </div>
                 </div>
               </li>
             )
           })}
         </ul>
       )}
-    </section>
+    </>
   )
 }
 
@@ -183,7 +186,7 @@ function useForecast(trip: Trip, place: string) {
   return { forecast, failed }
 }
 
-function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[]; editing: Editing; onDone: () => void }) {
+function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[]; editing: Editing; onDone: (savedDay?: string) => void }) {
   const { households, save } = useFamily()
   const { plan } = editing
   const [kind, setKind] = useState<PlanKind>(editing.kind)
@@ -194,11 +197,16 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
   const [notes, setNotes] = useState(plan?.notes ?? '')
   const [busy, setBusy] = useState(false)
 
+  // Vanuit een uitje staat het formulier hoger op de pagina: breng het in beeld
+  const box = useRef<HTMLFormElement>(null)
+  // Met accolades: nieuwe browsers geven hier een Promise terug, en React ziet dat als opruimfunctie
+  useEffect(() => { void box.current?.scrollIntoView({ block: 'nearest' }) }, [])
+
   async function run(name: string, args: Record<string, unknown>) {
     setBusy(true)
     const result = await save(name, args)
     setBusy(false)
-    if (result.ok) onDone()
+    if (result.ok) onDone(day)
   }
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -210,7 +218,8 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
   }
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form ref={box} className="card form plan-form" onSubmit={submit}>
+      <h3>{plan ? 'Aanpassen' : kind === 'activity' ? 'Activiteit inplannen' : 'Eten inplannen'}</h3>
       <div className="grid-2">
         <label>Soort
           <select value={kind} onChange={(e) => setKind(e.target.value as PlanKind)}>
@@ -238,7 +247,7 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
       <label>Opmerking (mag leeg)<input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} /></label>
       <div className="actions">
         <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
-        <button type="button" className="btn btn-small" onClick={onDone}>Annuleren</button>
+        <button type="button" className="btn btn-small" onClick={() => onDone()}>Annuleren</button>
         {plan && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => confirm(`"${plan.title}" verwijderen?`) && void run('delete_plan', { p_id: plan.id })}>Verwijderen</button>}
       </div>
     </form>
