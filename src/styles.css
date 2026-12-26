@@ -160,23 +160,36 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .stats-4 { grid-template-columns: repeat(4, 1fr); }
 
 /* ---------- agenda ---------- */
-/* Rij die je opzij veegt, tot aan de schermrand. De volgende kaart piept erbij. */
-.strip { display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; overscroll-behavior-x: contain; list-style: none; }
-.strip > * { flex: 0 0 auto; scroll-snap-align: start; }
-.strip > .tile { width: min(290px, 80vw); }
-.day { width: 190px; padding: 12px; display: flex; flex-direction: column; }
-.day.is-today { border-color: var(--accent); }
-.day h3::first-letter { text-transform: uppercase; }
-.card.day > * + * { margin-top: 4px; }
+/* De week onder elkaar: links de dag, rechts wat er gepland is */
+.week, .ideas { list-style: none; margin: 0; padding: 4px 16px; }
+.content > .week, .content > .ideas, section > .week { margin-top: 12px; }
+.card.week > li, .card.ideas > li { margin-top: 0; }
+.week > li { display: grid; grid-template-columns: 84px 1fr; gap: 4px 12px; padding: 8px 0; }
+.week > li + li, .ideas > li + li { border-top: 1px solid var(--border); }
+.week .plan-form { grid-column: 1 / -1; }
+.day-label { display: flex; flex-direction: column; padding-top: 8px; line-height: 1.3; }
+.day-label h3 { font-size: 0.95rem; }
+.day-label h3::first-letter { text-transform: uppercase; }
+.week .is-today h3 { color: var(--accent); }
+.day-plans { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-width: 0; }
+.day-plans .plans { flex: 1 1 130px; min-width: 0; }
+/* Uitjes: één regel per idee */
+.idea-head { display: flex; align-items: center; gap: 8px; }
+.idea-name { flex: 1; min-width: 0; min-height: 46px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: center; overflow-wrap: anywhere; line-height: 1.3; }
+.idea-name strong { font-weight: 600; }
+.heart { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 52px; min-height: 40px; margin-right: -8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.heart span { font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.heart[aria-pressed='true'] { color: var(--accent); }
+.idea-more { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+.idea-more .segmented { width: 100%; }
+.idea-more .segmented button { flex: 1; padding: 8px 4px; }
+.ideas .form { padding: 12px 0; }
 .weather { white-space: nowrap; }
 .plans { list-style: none; padding: 0; margin: 0; }
-.plan { font: inherit; color: inherit; text-align: left; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); padding: 8px 0; cursor: pointer; display: flex; flex-direction: column; line-height: 1.35; overflow-wrap: anywhere; }
+.plan { font: inherit; color: inherit; text-align: left; width: 100%; background: none; border: 0; padding: 7px 0; cursor: pointer; display: flex; gap: 8px; line-height: 1.35; overflow-wrap: anywhere; }
+.plan > :last-child { display: flex; flex-direction: column; min-width: 0; }
 .plan[aria-pressed='true'] strong { color: var(--accent); }
-.plan-kind { font-size: 0.8rem; color: var(--muted); }
-.plan-kind.is-activity { color: var(--accent); }
 .plan-form { scroll-margin: 72px 0 16px; }
-.day-actions { display: flex; gap: 16px; }
-.card.day > .day-actions { margin-top: auto; padding-top: 4px; }
 
 /* ---------- kaart ---------- */
 .map-preview { position: relative; isolation: isolate; height: 190px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }

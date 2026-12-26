@@ -1,43 +1,91 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useFamily } from '../lib/family'
-import { today } from '../lib/format'
-import type { Activity } from '../lib/types'
+import { byVotes } from '../lib/activities'
+import { count, formatDay, today } from '../lib/format'
+import type { Activity, ActivityLevel, Trip } from '../lib/types'
 
-// Vaste lijst met ideeën voor alle reizen; stemmen doe je per reis, bij de agenda
+const LEVELS: { level: ActivityLevel; label: string; who: string }[] = [
+  { level: 'nice', label: 'Leuk', who: 'Vindt het leuk' },
+  { level: 'want', label: 'Wil ik doen', who: 'Wil dit doen' },
+  { level: 'join', label: 'Ik ga mee', who: 'Gaat mee' },
+]
+
+// Vaste lijst met ideeën voor alle reizen. Stemmen telt voor de eerstvolgende reis; inplannen doe je in de agenda.
 export default function ActivitiesPage() {
-  const { me, isAdmin, activities, trips } = useFamily()
-  const [editing, setEditing] = useState<string | null>(null) // 'new' of een id
+  const { activities, activityVotes, trips } = useFamily()
+  const [open, setOpen] = useState<string | null>(null) // 'new' of een id
   const next = trips.find((t) => t.ends_on >= today())
-  const close = () => setEditing(null)
+  // Volgorde vastzetten bij openen: anders springt de lijst onder je duim weg als je stemt
+  const [order] = useState(() => byVotes(activities ?? [], activityVotes, next?.id).map((x) => x.activity.id))
+  const place = (a: Activity) => (order.includes(a.id) ? order.indexOf(a.id) : order.length)
 
   if (!activities) return <p className="card">Dit onderdeel komt eraan. De beheerder moet de database nog bijwerken.</p>
   return (
     <>
       <div className="page-head">
         <h1>Uitjes</h1>
-        {editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Uitje toevoegen</button>}
+        {open !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setOpen('new')}>Uitje toevoegen</button>}
       </div>
-      <p className="muted">
-        Activiteiten die leuk zijn om te doen. Stemmen en inplannen doe je per reis{next ? <>, bij <Link to={`/reis/${next.id}#agenda`}>{next.name}</Link></> : ''}.
-      </p>
-      {editing === 'new' && <div className="card"><ActivityForm onDone={close} /></div>}
-      {!activities.length && editing !== 'new' && <p className="card muted">Nog geen uitjes. Voeg de eerste toe, bijvoorbeeld kajakken of een grot bezoeken.</p>}
-      <ul className="tiles">
-        {activities.map((a) => editing === a.id ? (
-          <li key={a.id} className="tile-panel"><ActivityForm activity={a} onDone={close} /></li>
-        ) : (
-          <li key={a.id} className="tile">
-            <strong>{a.name}</strong>
-            {a.notes && <span className="muted small">{a.notes}</span>}
-            <div className="tile-end tile-links">
-              {a.url && <a className="tile-link" href={a.url} target="_blank" rel="noopener noreferrer">Bekijk</a>}
-              {(isAdmin || a.added_by === me.id) && <button className="tile-link" aria-label={`${a.name} aanpassen`} onClick={() => setEditing(a.id)}>Aanpassen</button>}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {next && activities.length > 0 && (
+        <p className="muted small">Tik op het hartje als je er zin in hebt. Stemmen tellen voor <Link to={`/reis/${next.id}#agenda`}>{next.name}</Link>; daar plan je ze ook in.</p>
+      )}
+      {open === 'new' && <div className="card"><ActivityForm onDone={() => setOpen(null)} /></div>}
+      {!activities.length && open !== 'new' && <p className="card muted">Nog geen uitjes. Voeg de eerste toe, bijvoorbeeld kajakken of een grot bezoeken.</p>}
+      {activities.length > 0 && (
+        <ul className="card ideas">
+          {[...activities].sort((a, b) => place(a) - place(b)).map((a) => (
+            <ActivityRow key={a.id} activity={a} trip={next} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} />
+          ))}
+        </ul>
+      )}
     </>
+  )
+}
+
+// Eén regel per uitje: naam en hartje. Tik op de naam voor de rest.
+function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity; trip?: Trip; open: boolean; onToggle: () => void }) {
+  const { me, isAdmin, profiles, plans, activityVotes, save } = useFamily()
+  const [editing, setEditing] = useState(false)
+  const votes = activityVotes.filter((v) => v.trip_id === trip?.id && v.activity_id === a.id)
+  const mine = votes.find((v) => v.profile_id === me.id)?.level
+  const planned = (plans ?? []).filter((p) => p.trip_id === trip?.id && p.activity_id === a.id)
+  // Nog een keer tikken haalt je stem weg
+  const vote = (level: ActivityLevel) => trip && void save('set_activity_vote', { p_trip_id: trip.id, p_activity_id: a.id, p_level: mine === level ? null : level })
+
+  if (open && editing) return <li><ActivityForm activity={a} onDone={() => setEditing(false)} /></li>
+  return (
+    <li>
+      <div className="idea-head">
+        <button className="idea-name" aria-expanded={open} onClick={onToggle}>
+          <strong>{a.name}</strong>
+          {planned.length > 0 && <span className="small tile-planned">Gepland op {planned.map((p) => formatDay(p.day)).join(', ')}</span>}
+        </button>
+        {trip && (
+          <button className="heart" aria-pressed={Boolean(mine)} aria-label={`${a.name}: zin in, ${count(votes.length, 'stem', 'stemmen')}`} onClick={() => vote(mine ?? 'nice')}>
+            {mine ? '♥' : '♡'}{votes.length > 0 && <span>{votes.length}</span>}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="idea-more">
+          {a.notes && <p className="small">{a.notes}</p>}
+          {trip && (
+            <div className="segmented" role="group" aria-label={`Jouw stem voor ${a.name}`}>
+              {LEVELS.map(({ level, label }) => <button key={level} type="button" aria-pressed={mine === level} onClick={() => vote(level)}>{label}</button>)}
+            </div>
+          )}
+          {LEVELS.map(({ level, who }) => {
+            const names = votes.filter((v) => v.level === level).map((v) => profiles.find((p) => p.id === v.profile_id)?.display_name ?? '?')
+            return names.length > 0 && <p key={level} className="muted small">{who}: {names.join(', ')}</p>
+          })}
+          <div className="tile-links">
+            {a.url && <a className="tile-link" href={a.url} target="_blank" rel="noopener noreferrer">Bekijk</a>}
+            {(isAdmin || a.added_by === me.id) && <button className="tile-link" aria-label={`${a.name} aanpassen`} onClick={() => setEditing(true)}>Aanpassen</button>}
+          </div>
+        </div>
+      )}
+    </li>
   )
 }
 
