@@ -4,6 +4,7 @@ export type HouseImport = {
   url: string
   name: string
   bedrooms: string
+  bathrooms: string
   sleeps: string
   petsAllowed: boolean
   facilityIds: string[]
@@ -45,6 +46,7 @@ export function parseHouse(input: string, facilities: Facility[]): HouseImport {
     url,
     name: name.trim().slice(0, 60),
     bedrooms: number(/(?<!\d)(\d{1,2}) ?(?:slaapkamers?|slpk)/),
+    bathrooms: number(/(?<!\d)(\d{1,2}) ?badkamers?/),
     sleeps: number(/(?<!\d)(\d{1,3}) ?(?:personen|persoons|pers\b|slaapplaatsen|slaapplekken)/),
     petsAllowed: /huisdier(?:en)?:? (?:zijn )?(?:toegestaan|toegelaten|welkom)/.test(words),
     facilityIds: facilities.filter((f) => has(f.name)).map((f) => f.id),

@@ -55,7 +55,8 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
               <div>
                 <h3>{house.name} {house.chosen && <span className="badge badge-good">Gekozen</span>}</h3>
                 <p className="muted small">
-                  {count(house.bedrooms, 'slaapkamer', 'slaapkamers')}, {count(house.sleeps, 'slaapplek', 'slaapplekken')}
+                  {count(house.bedrooms, 'slaapkamer', 'slaapkamers')}, {count(house.sleeps, 'slaapplek', 'slaapplekken')},{' '}
+                  {house.bathrooms ? count(house.bathrooms, 'badkamer', 'badkamers') : 'badkamers onbekend'}
                   {house.price !== null && ` · ${euro(house.price)}`}
                 </p>
               </div>
@@ -65,6 +66,9 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
             </div>
             {score !== null && <div className="bar" aria-hidden="true"><span style={{ width: `${score}%` }} /></div>}
             {house.price !== null && possible > 0 && <p className="small">{perPerson(house.price)}</p>}
+            {house.bathrooms && needs.people > 0 ? (
+              <p className="small">{(needs.people / house.bathrooms).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} personen per badkamer</p>
+            ) : null}
             {problems.length > 0 && <p className="error">Past niet: {problems.join(', ')}.</p>}
             {missingMusts.length > 0 && <p className="small">Mist (iemand vindt dit een must): {missingMusts.join(', ')}.</p>}
             {house.notes && <p className="notes">{house.notes}</p>}
@@ -89,6 +93,7 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
   const [name, setName] = useState(house?.name ?? '')
   const [url, setUrl] = useState(house?.url ?? '')
   const [bedrooms, setBedrooms] = useState(String(house?.bedrooms ?? ''))
+  const [bathrooms, setBathrooms] = useState(String(house?.bathrooms ?? ''))
   const [sleeps, setSleeps] = useState(String(house?.sleeps ?? ''))
   const [price, setPrice] = useState(String(house?.price ?? ''))
   const [petsAllowed, setPetsAllowed] = useState(house?.pets_allowed ?? false)
@@ -100,15 +105,29 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
   const [pasted, setPasted] = useState('')
   const [imported, setImported] = useState(false)
 
+  // De wens "Meerdere badkamers" volgt vanzelf uit het aantal
+  const multipleBathrooms = facilities.filter((f) => f.name.toLowerCase() === 'meerdere badkamers').map((f) => f.id)
+  function changeBathrooms(value: string) {
+    setBathrooms(value)
+    if (value === '') return
+    const next = new Set(selected)
+    for (const id of multipleBathrooms) {
+      if (Number(value) > 1) next.add(id)
+      else next.delete(id)
+    }
+    setSelected(next)
+  }
+
   // Vult alleen aan wat gevonden is; wat je zelf al invulde blijft staan
   function fillIn() {
     const found = parseHouse(pasted, facilities)
     if (found.url) setUrl(found.url)
     if (found.name && !name) setName(found.name)
     if (found.bedrooms) setBedrooms(found.bedrooms)
+    if (found.bathrooms) setBathrooms(found.bathrooms)
     if (found.sleeps) setSleeps(found.sleeps)
     if (found.petsAllowed) setPetsAllowed(true)
-    setSelected(new Set([...selected, ...found.facilityIds]))
+    setSelected(new Set([...selected, ...found.facilityIds, ...(Number(found.bathrooms) > 1 ? multipleBathrooms : [])]))
     setImported(true)
   }
 
@@ -125,6 +144,8 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
       p_id: house?.id ?? null, p_trip_id: trip.id, p_name: name, p_bedrooms: Number(bedrooms), p_sleeps: Number(sleeps),
       p_pets_allowed: petsAllowed, p_url: url, p_price: price === '' ? null : Number(price), p_notes: notes,
       p_facility_ids: [...selected],
+      // Leeg weglaten: de database maakt er dan "onbekend" van
+      ...(bathrooms && { p_bathrooms: Number(bathrooms) }),
     })
     setBusy(false)
     if (result.ok) onDone()
@@ -145,8 +166,9 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
       )}
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
       <label>Link naar het huis<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
-      <div className="grid-3">
+      <div className="grid-2">
         <label>Slaapkamers<input type="number" min={1} max={50} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} required /></label>
+        <label>Badkamers<input type="number" min={1} max={50} value={bathrooms} onChange={(e) => changeBathrooms(e.target.value)} /></label>
         <label>Slaapplekken<input type="number" min={1} max={100} value={sleeps} onChange={(e) => setSleeps(e.target.value)} required /></label>
         <label>Totaalprijs (€)<input type="number" min={0} max={100000} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
       </div>

@@ -85,8 +85,8 @@ test('huis uit link of tekst halen', () => {
   const a = parseHouse(link, f)
   assert.deepEqual([a.url, a.name, a.facilityIds, a.sleeps], [link, 'Luxe villa La Roche En Ardenne', ['Sauna', 'Jacuzzi'], ''])
 
-  const b = parseHouse('Vakantiehuis Test voor 20 personen, 7 slaapkamers, barbecue, sauna, geen jacuzzi. Huisdieren toegestaan https://voorbeeld.nl/x', f)
-  assert.deepEqual([b.name, b.sleeps, b.bedrooms, b.petsAllowed, b.facilityIds], ['Vakantiehuis Test voor 20 personen', '20', '7', true, ['Sauna']])
+  const b = parseHouse('Vakantiehuis Test voor 20 personen, 7 slaapkamers, 4 badkamers, barbecue, sauna, geen jacuzzi. Huisdieren toegestaan https://voorbeeld.nl/x', f)
+  assert.deepEqual([b.name, b.sleeps, b.bedrooms, b.bathrooms, b.petsAllowed, b.facilityIds], ['Vakantiehuis Test voor 20 personen', '20', '7', '4', true, ['Sauna']])
   assert.equal(parseHouse('huisdieren niet toegestaan', f).petsAllowed, false)
   assert.equal(parseHouse('https://x.nl/%E0%A4%A', f).url, 'https://x.nl/%E0%A4%A') // kapotte link crasht niet
 })

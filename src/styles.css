@@ -84,7 +84,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 14px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .inline-form { display: flex; gap: 8px; }
 .inline-form input { flex: 1; }
 .subform { width: 100%; background: var(--bg); padding: 14px; border-radius: 8px; }

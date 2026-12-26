@@ -57,6 +57,7 @@ export type House = {
   name: string
   url: string | null
   bedrooms: number
+  bathrooms?: number | null // null = nog niet ingevuld
   sleeps: number
   pets_allowed: boolean
   price: number | null

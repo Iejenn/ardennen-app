@@ -63,6 +63,12 @@ SELECT pg_temp.expect('uitgave zonder verdeling', public.save_expense(NULL,:'tri
 SELECT pg_temp.expect('negatief deel', public.save_expense(NULL,:'trip','other','X',1000,:'ha',jsonb_build_object(:'ha',-1)), 'invalid_input');
 SELECT pg_temp.expect('onzin-deel', public.save_expense(NULL,:'trip','other','X',1000,:'ha',jsonb_build_object(:'ha','abc')), 'invalid_input');
 SELECT pg_temp.expect('NaN-deel', public.save_expense(NULL,:'trip','other','X',1000,:'ha',jsonb_build_object(:'ha','NaN')), 'invalid_input');
+SELECT pg_temp.expect('badkamers', public.save_house(:'house',:'trip','Huis',5,10,false,'https://example.com',NULL,NULL,ARRAY[:'fac']::uuid[],3), 'ok');
+SELECT pg_temp.expect('nul badkamers', public.save_house(:'house',:'trip','Huis',5,10,p_bathrooms => 0), 'invalid_input');
+DO $$ BEGIN
+  ASSERT (SELECT bathrooms FROM public.houses) = 3, 'badkamers bewaard';
+  ASSERT (SELECT count(*) FROM public.house_facilities) = 1, 'fout laat faciliteiten staan';
+END $$;
 SELECT pg_temp.expect('lid kiest huis', public.choose_house(:'house',true), 'not_allowed');
 SELECT pg_temp.expect('lid verwijdert reis', public.delete_trip(:'trip'), 'not_allowed');
 
