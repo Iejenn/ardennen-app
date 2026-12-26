@@ -1,6 +1,9 @@
 import { rpc, supabase } from './supabase'
 import type { Photo } from './types'
 
+// Per persoon per reis: alleen de leukste. De database bewaakt dit ook (add_photo in 012_photo_limit.sql)
+export const MAX_PHOTOS = 15
+
 const bucket = () => supabase.storage.from('trip-photos')
 export const photoPaths = (p: Pick<Photo, 'id' | 'trip_id'>) => ({ large: `${p.trip_id}/${p.id}.jpg`, small: `${p.trip_id}/${p.id}_s.jpg` })
 
@@ -17,7 +20,7 @@ async function resize(img: HTMLImageElement, max: number, quality: number): Prom
   return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('resize'))), 'image/jpeg', quality))
 }
 
-export async function uploadPhoto(tripId: string, file: File): Promise<boolean> {
+export async function uploadPhoto(tripId: string, file: File): Promise<'ok' | 'full' | 'failed'> {
   const src = URL.createObjectURL(file)
   const photo = { id: crypto.randomUUID(), trip_id: tripId }
   const { large, small } = photoPaths(photo)
@@ -27,11 +30,12 @@ export async function uploadPhoto(tripId: string, file: File): Promise<boolean> 
     await img.decode()
     const blobs = [[large, await resize(img, 1800, 0.82)], [small, await resize(img, 400, 0.75)]] as const
     const results = await Promise.all(blobs.map(([path, blob]) => bucket().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })))
-    if (results.every((r) => !r.error) && (await rpc('add_photo', { p_id: photo.id, p_trip_id: tripId })).ok) return true
+    const added = results.every((r) => !r.error) ? await rpc('add_photo', { p_id: photo.id, p_trip_id: tripId }) : null
+    if (added?.ok) return 'ok'
     await bucket().remove([large, small]) // half gelukt: niets laten slingeren
-    return false
+    return added?.reason === 'photo_limit' ? 'full' : 'failed'
   } catch {
-    return false // geen foto, of geen verbinding
+    return 'failed' // geen foto, of geen verbinding
   } finally {
     URL.revokeObjectURL(src)
   }

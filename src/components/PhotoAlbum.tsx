@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useFamily } from '../lib/family'
-import { photoLinks, photoPaths, removePhotoFiles, uploadPhoto } from '../lib/photos'
+import { MAX_PHOTOS, photoLinks, photoPaths, removePhotoFiles, uploadPhoto } from '../lib/photos'
 import type { Photo, Trip } from '../lib/types'
 
 // Fotoalbum van een reis: iedereen mag toevoegen, weghalen kan bij je eigen foto's
@@ -11,6 +11,8 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
   const [message, setMessage] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const own = (photos ?? []).filter((p) => p.trip_id === trip.id)
+  const mine = own.filter((p) => p.added_by === me.id).length
+  const left = Math.max(0, MAX_PHOTOS - mine)
 
   useEffect(() => {
     let current = true
@@ -22,16 +24,22 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
     const files = [...(e.target.files ?? [])]
     e.target.value = '' // zodat je dezelfde foto nog eens kunt kiezen
     if (!files.length) return
+    // Te veel gekozen: niets plaatsen, want zomaar de eerste paar nemen zijn vast niet de leukste
+    if (files.length > left) return setMessage(`Je koos ${files.length} foto's, maar er ${left === 1 ? 'kan' : 'kunnen'} er nog ${left} bij. Kies alleen je leukste.`)
     setMessage('')
+    let full = false
     let failed = 0
     // Eén voor één: een telefoon heeft weinig geheugen voor veel grote foto's tegelijk
     for (const [i, file] of files.entries()) {
       setProgress(`Foto ${i + 1} van ${files.length} uploaden…`)
-      if (!(await uploadPhoto(trip.id, file))) failed++
+      const outcome = await uploadPhoto(trip.id, file)
+      if (outcome === 'full') { full = true; break } // op een ander toestel volgemaakt
+      if (outcome === 'failed') failed++
     }
     await reload()
     setProgress('')
-    if (failed) setMessage(`${failed} van ${files.length} niet gelukt. Controleer je internet en probeer die opnieuw.`)
+    if (full) setMessage(`Je zit aan ${MAX_PHOTOS} foto's voor deze reis. De rest is niet geplaatst.`)
+    else if (failed) setMessage(`${failed} van ${files.length} niet gelukt. Controleer je internet en probeer die opnieuw.`)
   }
 
   async function remove(photo: Photo) {
@@ -45,11 +53,14 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
     <section>
       <div className="page-head">
         <h2>Foto's</h2>
-        <label className={`btn btn-primary btn-small upload ${progress ? 'is-busy' : ''}`}>
+        {left > 0 && <label className={`btn btn-primary btn-small upload ${progress ? 'is-busy' : ''}`}>
           {progress || "Foto's toevoegen"}
           <input type="file" accept="image/*" multiple disabled={progress !== ''} onChange={(e) => void upload(e)} />
-        </label>
+        </label>}
       </div>
+      <p className="muted small">
+        {left ? `Kies je leukste: je kunt er nog ${left} van de ${MAX_PHOTOS} plaatsen.` : `Jouw ${MAX_PHOTOS} foto's staan erop. Ruilen? Verwijder dan eerst een eigen foto.`}
+      </p>
       {message && <p className="error" role="alert">{message}</p>}
       {!own.length && <p className="card muted">Nog geen foto's van deze reis. Alleen de familie ziet wat je hier plaatst.</p>}
       <ul className="photos">
