@@ -86,6 +86,29 @@ SELECT pg_temp.expect('claim uit ander gezin', public.claim_person(:'pa'), 'alre
 SELECT pg_temp.expect('claim eigen gezin', public.claim_person(:'pb'), 'ok');
 SELECT pg_temp.expect('persoon kapen', public.save_person(:'pa',:'hb','Hack',false,'own'), 'not_found');
 
+-- Kamers delen: B deelt met A, A maakt het ongedaan
+SELECT pg_temp.expect('ander indelen', public.share_room(:'trip',:'pa',:'pb'), 'not_allowed');
+SELECT pg_temp.expect('met zichzelf', public.share_room(:'trip',:'pb',:'pb'), 'invalid_input');
+SELECT pg_temp.expect('onbekend persoon', public.share_room(:'trip',:'pb',gen_random_uuid()), 'invalid_input');
+SELECT pg_temp.expect('delen met ander gezin', public.share_room(:'trip',:'pb',:'pa'), 'ok');
+SELECT pg_temp.expect('derde erbij', public.share_room(:'trip',:'pb',:'pb2'), 'ok');
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.trip_room_members) = 3, 'drie in de kamer';
+  ASSERT (SELECT count(*) FROM public.trip_rooms) = 1, 'geen halve kamers over';
+END $$;
+SELECT id AS room FROM public.trip_rooms \gset
+SELECT pg_temp.expect('bed', public.set_room_bed(:'room',true), 'ok');
+SELECT pg_temp.expect('ander eruit halen', public.leave_room(:'trip',:'pa'), 'not_allowed');
+SELECT pg_temp.expect('derde eruit', public.leave_room(:'trip',:'pb2'), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('A maakt ongedaan', public.leave_room(:'trip',:'pa'), 'ok');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_rooms) = 0, 'kamer vervalt'; END $$;
+SELECT pg_temp.expect('A deelt', public.share_room(:'trip',:'pa',:'pb'), 'ok');
+SELECT id AS room FROM public.trip_rooms \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('gast en bed', public.set_room_bed(:'room',true), 'not_allowed');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_rooms) = 0, 'gast ziet geen kamers'; END $$;
+
 -- Beheerder kiest, verschuift de reis en blokkeert B
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
 SELECT pg_temp.expect('kies huis', public.choose_house(:'house',true), 'ok');
@@ -127,6 +150,7 @@ SELECT pg_temp.expect('sluit aan', public.join_household(:'hb'), 'ok');
 -- Zonder account: helemaal niets
 RESET ROLE; SET ROLE anon;
 DO $$ BEGIN
+  BEGIN PERFORM * FROM public.trip_rooms; RAISE EXCEPTION 'anon leest kamers'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM * FROM public.persons; RAISE EXCEPTION 'anon leest'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.join_family('x'); RAISE EXCEPTION 'anon voert uit'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;

@@ -1,4 +1,4 @@
-import type { Participation, Person, Trip } from './types'
+import type { Participation, Person, Room, RoomMember, Trip } from './types'
 
 // Kamerberekening. Pure functies, dus makkelijk te testen (tests/logic.test.ts).
 
@@ -42,7 +42,49 @@ export function householdNeeds(persons: Person[]): Needs {
   }
 }
 
-export function needsFor(persons: Person[]): Needs {
+// Met wie iemand op deze reis een kamer deelt
+export function roommates(tripId: string, personId: string, members: RoomMember[]): string[] {
+  const own = members.find((m) => m.trip_id === tripId && m.person_id === personId)
+  if (!own) return []
+  return members.filter((m) => m.room_id === own.room_id && m.person_id !== personId).map((m) => m.person_id)
+}
+
+function sharedRoomNeeds(present: Person[], doubleBed: boolean): Needs {
+  const cots = present.filter((p) => p.needs_cot).length
+  const sleepers = present.length - cots
+  const doubleBeds = doubleBed && sleepers >= 2 ? 1 : 0
+  return { people: present.length, rooms: 1, doubleBeds, singleBeds: sleepers - doubleBeds * 2, cots }
+}
+
+// Eerst de afgesproken gedeelde kamers, daarna de rest per gezin
+export function needsFor(all: Person[], rooms: Room[], members: RoomMember[]): Needs {
+  const byRoom = new Map<string, Person[]>()
+  const placed = new Set<string>()
+  // Gezinnen waarvan een ouder in een gedeelde kamer slaapt
+  const parentPlaced = new Set<string>()
+  for (const p of all) {
+    const m = members.find((x) => x.person_id === p.id && rooms.some((r) => r.id === x.room_id))
+    // Een kamer met maar één ingedeelde persoon telt niet als gedeeld
+    if (!m || members.filter((x) => x.room_id === m.room_id).length < 2) continue
+    byRoom.set(m.room_id, [...(byRoom.get(m.room_id) ?? []), p])
+    placed.add(p.id)
+    if (!p.is_child && p.sleep === 'shared') parentPlaced.add(p.household_id)
+  }
+
+  // Kind "bij de ouders op de kamer" gaat mee als er geen ouder in de gezinskamer overblijft
+  const rest = all.filter((p) => !placed.has(p.id))
+  const parentLeft = new Set(rest.filter((p) => !p.is_child && p.sleep === 'shared').map((p) => p.household_id))
+  const moves = (p: Person) =>
+    p.is_child && p.sleep === 'shared' && parentPlaced.has(p.household_id) && !parentLeft.has(p.household_id)
+  const moving = rest.filter(moves)
+  const movingCots = moving.filter((p) => p.needs_cot).length
+
+  const shared = [...byRoom].map(([id, present]) => sharedRoomNeeds(present, rooms.find((r) => r.id === id)!.double_bed))
+  const extra = { ...EMPTY, people: moving.length, cots: movingCots, singleBeds: moving.length - movingCots }
+  return [...shared, extra, householdsNeeds(rest.filter((p) => !moves(p)))].reduce(add, EMPTY)
+}
+
+function householdsNeeds(persons: Person[]): Needs {
   const groups = new Map<string, Person[]>()
   for (const p of persons) groups.set(p.household_id, [...(groups.get(p.household_id) ?? []), p])
   return [...groups.values()].map(householdNeeds).reduce(add, EMPTY)
@@ -69,7 +111,16 @@ export function nightsOf(trip: Trip, personId: string, participation: Participat
 
 // Per onderdeel de drukste nacht: twee gezinnen die elkaar afwisselen
 // hebben samen maar één kamer nodig.
-export function peakNeeds(trip: Trip, persons: Person[], participation: Participation[], includeMaybe: boolean): Needs {
+export function peakNeeds(
+  trip: Trip,
+  persons: Person[],
+  participation: Participation[],
+  includeMaybe: boolean,
+  allRooms: Room[],
+  allMembers: RoomMember[],
+): Needs {
+  const rooms = allRooms.filter((r) => r.trip_id === trip.id)
+  const members = allMembers.filter((m) => m.trip_id === trip.id)
   const byPerson = new Map(participation.filter((x) => x.trip_id === trip.id).map((x) => [x.person_id, x]))
   let peak = EMPTY
   for (const night of tripNights(trip)) {
@@ -78,7 +129,7 @@ export function peakNeeds(trip: Trip, persons: Person[], participation: Particip
       if (!x || x.status === 'no' || (x.status === 'maybe' && !includeMaybe)) return false
       return (x.arrives_on ?? trip.starts_on) <= night && night < (x.leaves_on ?? trip.ends_on)
     })
-    const n = needsFor(present)
+    const n = needsFor(present, rooms, members)
     peak = {
       people: Math.max(peak.people, n.people),
       rooms: Math.max(peak.rooms, n.rooms),

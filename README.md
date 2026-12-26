@@ -15,7 +15,7 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
    gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
 3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
    een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
-   Draai daarna `supabase/002_reply_and_join.sql` en `supabase/003_claim_person.sql` (slaan meteen op).
+   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql` en `004_share_room.sql` (slaan meteen op).
 4. **`.github/workflows/pages.yml`:** vul de project-URL en de *publishable* key in (nooit de secret of
    service_role key).
 5. **GitHub → Settings → Pages → Source: GitHub Actions.** Elke push naar `main` zet de app online.
@@ -28,7 +28,7 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
 ## Hoe het werkt
 
 - **Kamers:** per persoon kies je hoe die slaapt (samen, kinderkamer of eigen kamer). De app rekent per nacht
-  uit wat er nodig is en toont de drukste nacht.
+  uit wat er nodig is en toont de drukste nacht. Per reis kun je ook aangeven wie samen een kamer deelt, ook tussen gezinnen.
 - **Huisscore:** iedereen stemt "moet" (3 punten) of "leuk" (1 punt) op faciliteiten. De score is het deel van
   de punten dat een huis binnenhaalt. Alleen stemmen van gezinnen die meegaan tellen; heeft daarvan nog niemand
   gestemd, dan tellen alle stemmen. Te weinig kamers, te weinig slaapplekken of geen huisdieren staat er apart bij.
@@ -61,7 +61,7 @@ createdb ardennen_test
 psql -d ardennen_test -f tests/local-stub.sql
 sed 's/^ROLLBACK;/COMMIT;/' supabase/001_schema.sql | psql -d ardennen_test
 psql -d ardennen_test -f supabase/002_reply_and_join.sql
-psql -d ardennen_test -f supabase/003_claim_person.sql
+psql -d ardennen_test -f supabase/003_claim_person.sql -f supabase/004_share_room.sql
 psql -d ardennen_test -f tests/database.sql   # eindigt met ALLES OK
 ```
 

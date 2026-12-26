@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import CostList from '../components/CostList'
 import HouseList from '../components/HouseList'
+import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
 import { count, formatDay, formatRange, today } from '../lib/format'
-import { peakNeeds } from '../lib/rooms'
+import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
 type Tab = 'people' | 'houses' | 'costs'
@@ -16,7 +17,7 @@ const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', ma
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons, participation, me, isAdmin, save } = useFamily()
+  const { trips, households, persons, participation, rooms, roomMembers, me, isAdmin, save } = useFamily()
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<Tab>('people')
   const [includeMaybe, setIncludeMaybe] = useState(true)
@@ -31,7 +32,7 @@ export default function TripPage() {
   )
   const going = new Set(participation.filter((p) => p.trip_id === trip.id && p.status === 'yes').map((p) => p.person_id))
   const joiningHouseholds = households.filter((h) => persons.some((p) => p.household_id === h.id && joining.has(p.id)))
-  const needs = peakNeeds(trip, persons, participation, includeMaybe)
+  const needs = peakNeeds(trip, persons, participation, includeMaybe, rooms, roomMembers)
   const pets = joiningHouseholds.reduce((sum, h) => sum + h.pets, 0)
   const sorted = [...households].sort((a, b) => Number(b.id === me.household_id) - Number(a.id === me.household_id))
 
@@ -92,12 +93,14 @@ export default function TripPage() {
       {sorted.map((h) => {
         const members = persons.filter((p) => p.household_id === h.id)
         if (!members.length) return null
-        const needed = peakNeeds(trip, members, participation, includeMaybe).rooms
+        const needed = peakNeeds(trip, members, participation, includeMaybe, rooms, roomMembers).rooms
+        // Een kamer die met een ander gezin wordt gedeeld telt bij beide gezinnen; zeg dat erbij
+        const mixed = members.some((p) => joining.has(p.id) && roommates(trip.id, p.id, roomMembers).some((x) => joining.has(x) && !members.some((m) => m.id === x)))
         return (
           <section className="card" key={h.id}>
             <div className="page-head">
               <h3>{h.name}</h3>
-              {needed > 0 && <span className="badge">{count(needed, 'kamer', 'kamers')}</span>}
+              {needed > 0 && <span className="badge">{count(needed, 'kamer', 'kamers')}{mixed && ', deels gedeeld'}</span>}
             </div>
             {(isAdmin || h.id === me.household_id) && members.length > 1 && !members.every((p) => going.has(p.id)) && (
               <button
@@ -153,7 +156,12 @@ function Responses({ trip }: { trip: Trip }) {
 }
 
 function PersonRow({ trip, person, canEdit }: { trip: Trip; person: Person; canEdit: boolean }) {
-  const { participation, save } = useFamily()
+  const { households, persons, participation, roomMembers, save } = useFamily()
+  const mates = roommates(trip.id, person.id, roomMembers).map((id) => {
+    const mate = persons.find((p) => p.id === id)
+    if (!mate || mate.household_id === person.household_id) return mate?.name
+    return `${mate.name} (${households.find((h) => h.id === mate.household_id)?.name})`
+  })
   const current = participation.find((p) => p.trip_id === trip.id && p.person_id === person.id)
   const arrives = current?.arrives_on ?? trip.starts_on
   const leaves = current?.leaves_on ?? trip.ends_on
@@ -173,6 +181,7 @@ function PersonRow({ trip, person, canEdit }: { trip: Trip; person: Person; canE
             {joins && partly && `, ${formatDay(arrives)} t/m ${formatDay(leaves)}`}
           </div>
         )}
+        {joins && mates.length > 0 && <div className="muted small">Deelt kamer met {mates.join(', ')}</div>}
       </div>
       {canEdit && (
         <div className="row-controls">
@@ -191,6 +200,7 @@ function PersonRow({ trip, person, canEdit }: { trip: Trip; person: Person; canE
               </div>
             </details>
           )}
+          {joins && <RoomShare trip={trip} person={person} />}
         </div>
       )}
     </li>

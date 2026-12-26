@@ -78,3 +78,7 @@ export type Expense = {
   added_by: string | null
 }
 export type ExpenseShare = { expense_id: string; household_id: string; shares: number }
+
+// Gedeelde kamers per reis; wie hier niet in staat volgt de slaapkeuze van zijn gezin
+export type Room = { id: string; trip_id: string; double_bed: boolean }
+export type RoomMember = { trip_id: string; person_id: string; room_id: string }

@@ -9,13 +9,13 @@ import type { House, Trip } from '../lib/types'
 type Props = { trip: Trip; needs: Needs; pets: number; householdIds: Set<string> }
 
 export default function HouseList({ trip, needs, pets, householdIds }: Props) {
-  const { me, isAdmin, profiles, facilities, votes, houses, houseFacilities, persons, participation, save } = useFamily()
+  const { me, isAdmin, profiles, facilities, votes, houses, houseFacilities, persons, participation, rooms, roomMembers, save } = useFamily()
   const [editing, setEditing] = useState<string | null>(null) // 'new' of een huis-id
   const close = () => setEditing(null)
 
   // De prijs per persoon hangt af van wie er echt meegaat, dus tonen we beide uitersten
-  const certain = peakNeeds(trip, persons, participation, false).people
-  const possible = peakNeeds(trip, persons, participation, true).people
+  const certain = peakNeeds(trip, persons, participation, false, rooms, roomMembers).people
+  const possible = peakNeeds(trip, persons, participation, true, rooms, roomMembers).people
   function perPerson(price: number): string {
     if (!possible) return ''
     if (!certain || certain === possible) return `${euro(price / possible)} p.p. met ${possible} personen`

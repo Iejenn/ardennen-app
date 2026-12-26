@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
 import { parseHouse } from '../src/lib/houseImport.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
-import { householdNeeds, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
+import { householdNeeds, needsFor, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
 
 const trip = { id: 't', name: 'T', destination: null, starts_on: '2027-03-26', ends_on: '2027-03-30', notes: null }
 const person = (id: string, household_id: string, extra = {}) =>
@@ -32,8 +32,8 @@ test('nachten kloppen rond de zomertijd', () => {
 test('gezinnen die elkaar afwisselen delen een kamer; misschien telt apart', () => {
   const persons = [person('a', 'h1'), person('b', 'h2'), person('c', 'h3')]
   const p = [joins('a', { leaves_on: '2027-03-28' }), joins('b', { arrives_on: '2027-03-28' }), joins('c', { status: 'maybe' })]
-  assert.equal(peakNeeds(trip, persons, p, false).rooms, 1)
-  assert.equal(peakNeeds(trip, persons, p, true).rooms, 2)
+  assert.equal(peakNeeds(trip, persons, p, false, [], []).rooms, 1)
+  assert.equal(peakNeeds(trip, persons, p, true, [], []).rooms, 2)
 })
 
 test('huisscore: moet telt 3x, en te klein is een apart probleem', () => {
@@ -89,4 +89,21 @@ test('huis uit link of tekst halen', () => {
   assert.deepEqual([b.name, b.sleeps, b.bedrooms, b.petsAllowed, b.facilityIds], ['Vakantiehuis Test voor 20 personen', '20', '7', true, ['Sauna']])
   assert.equal(parseHouse('huisdieren niet toegestaan', f).petsAllowed, false)
   assert.equal(parseHouse('https://x.nl/%E0%A4%A', f).url, 'https://x.nl/%E0%A4%A') // kapotte link crasht niet
+})
+
+test('kamer delen: twee stellen, nichtjes uit twee gezinnen en een baby', () => {
+  const rooms = [{ id: 'r1', trip_id: 't', double_bed: true }, { id: 'r2', trip_id: 't', double_bed: true }, { id: 'r3', trip_id: 't', double_bed: false }]
+  const m = (person_id: string, room_id: string) => ({ trip_id: 't', person_id, room_id })
+  const members = [m('pa', 'r1'), m('ma', 'r1'), m('kind', 'r2'), m('vriend', 'r2'), m('n1', 'r3'), m('n2', 'r3')]
+  const [pa, ma, kind, vriend] = ['pa', 'ma', 'kind', 'vriend'].map((id) => person(id, 'h1'))
+  const baby = person('baby', 'h1', { is_child: true, needs_cot: true })
+  const nieces = [person('n1', 'h1', { sleep: 'own' }), person('n2', 'h2', { sleep: 'own' })]
+
+  // Eén van elk stel gaat mee: twee kamers, niet één
+  assert.equal(needsFor([pa, kind], rooms, members).rooms, 2)
+  assert.deepEqual(needsFor([pa, ma, kind, vriend, baby], rooms, members), { people: 5, rooms: 2, doubleBeds: 2, singleBeds: 0, cots: 1 })
+  assert.deepEqual(needsFor(nieces, rooms, members), { people: 2, rooms: 1, doubleBeds: 0, singleBeds: 2, cots: 0 })
+  assert.equal(needsFor(nieces, [], []).rooms, 2)
+  // Overgebleven kamer met één persoon: gewoon de gezinsregels
+  assert.equal(needsFor([pa, ma], rooms, [m('pa', 'r1')]).rooms, 1)
 })
