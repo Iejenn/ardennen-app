@@ -12,7 +12,11 @@ export default function WishesPage() {
   const { me, facilities, votes, isAdmin, save } = useFamily()
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<string | null>(null) // wens die de beheerder aanpast
-  const scores = new Map(facilityScores(facilities, votes).map((s) => [s.facility.id, s]))
+  const ranked = facilityScores(facilities, votes)
+  const scores = new Map(ranked.map((s) => [s.facility.id, s]))
+  // Belangrijkste bovenaan, vastgezet bij het openen: anders verspringt de lijst terwijl je stemt
+  const [order] = useState(() => new Map(ranked.map((s, i) => [s.facility.id, i])))
+  const sorted = [...facilities].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0) // nieuw: onderaan
 
   async function add(e: FormEvent) {
     e.preventDefault()
@@ -26,8 +30,7 @@ export default function WishesPage() {
         Tik aan wat jij belangrijk vindt; nog een keer tikken haalt je stem weg. “Moet” telt drie keer zo zwaar als “leuk”.
       </p>
       <ul className="tiles">
-        {/* Vaste volgorde: anders verspringt de lijst terwijl je stemt */}
-        {facilities.map((f) => {
+        {sorted.map((f) => {
           const { must, nice } = scores.get(f.id)!
           const mine = votes.find((v) => v.facility_id === f.id && v.profile_id === me.id)?.level
           const total = [must && `${must}× moet`, nice && `${nice}× leuk`].filter(Boolean).join(', ')

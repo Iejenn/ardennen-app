@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useFamily } from '../lib/family'
 import { count, euro } from '../lib/format'
-import { parseHouse, parsePage, type HousePage } from '../lib/houseImport'
+import { isBotCheck, parseHouse, parsePage, type HousePage } from '../lib/houseImport'
 import { rpc } from '../lib/supabase'
 import { facilityScores, rateHouse } from '../lib/rating'
 import { peakNeeds, type Needs } from '../lib/rooms'
@@ -151,8 +151,10 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
     if (found.petsAllowed) setPetsAllowed(true)
     setSelected((old) => new Set([...old, ...found.facilityIds]))
 
+    // Staat alles al in de geplakte tekst, dan hoeft de pagina niet gelezen te worden
+    const complete = found.bedrooms && found.bathrooms && found.sleeps
     setReading(true)
-    const page = found.url ? await rpc('read_house_page', { p_url: found.url }) : { ok: false }
+    const page = found.url && !complete ? await rpc('read_house_page', { p_url: found.url }) : { ok: false }
     setReading(false)
     const onPage = page.ok ? parsePage(page as HousePage) : { bedrooms: '', bathrooms: '', sleeps: '' }
     const beds = found.bedrooms || onPage.bedrooms
@@ -166,7 +168,10 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
     const missing = [!beds && 'slaapkamers', !baths && 'badkamers', !places && 'slaapplekken'].filter(Boolean)
     setImported([
       got.length > 0 && `Gevonden: ${got.join(', ')}. Controleer het even.`,
-      missing.length > 0 && `Niet gevonden: ${missing.join(', ')}. Vul dat zelf in.`,
+      missing.length > 0 && `Niet gevonden: ${missing.join(', ')}.`,
+      missing.length > 0 && (page.ok && isBotCheck(page as HousePage)
+        ? 'Deze site laat de app niet meelezen. Open de pagina zelf, kopieer alle tekst en plak die hier, of vul het zelf in.'
+        : 'Vul dat zelf in.'),
     ].filter(Boolean).join(' '))
   }
 
@@ -202,11 +207,11 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
   return (
     <form className="card form" onSubmit={submit}>
       <h3>{house ? 'Huis aanpassen' : 'Huis toevoegen'}</h3>
-      {!house && (
+      {(!house || imported) && (
         <div className="form subform">
           <label>
-            Plak de link of tekst van de huizensite
-            <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={3} placeholder="https://" />
+            {house ? 'Plak de tekst van de huizenpagina' : 'Plak de link of tekst van de huizensite'}
+            <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={3} placeholder={house ? 'Alles selecteren, kopiëren en hier plakken' : 'https://'} />
           </label>
           <button type="button" className="btn btn-small" disabled={!pasted.trim() || reading} onClick={() => void fillIn(pasted)}>{reading ? 'Pagina lezen…' : 'Vul in wat bekend is'}</button>
           {imported && <p className="small" role="status">{imported}</p>}
@@ -214,12 +219,11 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
       )}
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
       <label>Link naar het huis<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
-      {house && url && (
+      {house && url && !imported && (
         <div>
           <button type="button" className="btn btn-small" disabled={reading} onClick={() => void fillIn(url)}>
             {reading ? 'Pagina lezen…' : 'Kamers ophalen via de link'}
           </button>
-          {imported && <p className="small" role="status">{imported}</p>}
         </div>
       )}
       {photosReady && (

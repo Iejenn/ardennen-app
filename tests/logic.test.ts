@@ -3,7 +3,7 @@ import { countdown, replyTime } from '../src/lib/format.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
-import { parseHouse, parsePage } from '../src/lib/houseImport.ts'
+import { isBotCheck, parseHouse, parsePage } from '../src/lib/houseImport.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
 import { householdNeeds, needsFor, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
 
@@ -133,6 +133,17 @@ test('kamers van een huizenpagina lezen', () => {
   // Alleen de indeling: hoogste nummer telt, badkamers blijven onbekend
   assert.deepEqual(parsePage({ text: layout }), all('6', '', ''))
   assert.deepEqual(parsePage({}), all('', '', ''))
+})
+
+test('hele pagina geplakt: alleen aantallen, geen wensen uit het menu', () => {
+  const page = `Zoeken 2 personen Sauna Zwembad ${'menu '.repeat(90)} 24 Personen - 6 Kamers Slaapkamers: 6 Badkamers: 5`
+  const found = parseHouse(page, [{ id: 's', name: 'Sauna', position: 1 }])
+  assert.deepEqual([found.name, found.bedrooms, found.bathrooms, found.sleeps, found.facilityIds], ['', '6', '5', '24', []])
+})
+
+test('controlepagina tegen bots wordt herkend', () => {
+  assert.equal(isBotCheck({ head: 'Bot Detection Please wait while we check if you are a Human' }), true)
+  assert.equal(isBotCheck({ head: 'Luxevilla voor 14 personen in Durbuy' }), false)
 })
 
 test('plaats voor het weer: huis, dan bestemming, dan het midden van de Ardennen', () => {

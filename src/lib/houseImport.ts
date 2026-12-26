@@ -60,12 +60,18 @@ export function parsePage(page: HousePage): Pick<HouseImport, 'bedrooms' | 'bath
   }
 }
 
+// Sommige sites (zoals Ardennes-Etape) sturen de app naar een "ben je een mens?"-pagina
+export const isBotCheck = (page: HousePage) => /bot detection|(?:are|if) you(?: are|'re)? (?:a )?human|just a moment|captcha/i.test(page.head ?? '')
+
 // Haalt uit een geplakte link en/of tekst wat we al weten; in de link zelf staat vaak al genoeg
 export function parseHouse(input: string, facilities: Facility[]): HouseImport {
   const url = input.match(/https?:\/\/[^\s<>"]+/i)?.[0] ?? ''
   const path = decode(url.replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, ''))
   const text = input.replace(url, ' ').trim()
-  const words = `${text} ${path.replace(/[-_/]+/g, ' ')}`.toLowerCase()
+  // Een hele gekopieerde pagina: daar staan ook menu's en andere huizen in, dus alleen de aantallen tellen
+  const wholePage = text.length > 400
+  const fromPage = parsePage({ text })
+  const words = `${wholePage ? '' : text} ${path.replace(/[-_/]+/g, ' ')}`.toLowerCase()
 
   // Ardennes-Etape: /vakantiehuizen-ardennen/<plaats>/<soort-faciliteiten>-<nummer>-<nn>/
   const etape = path.match(/\/vakantiehuizen-ardennen\/([^/]+)\/([a-z-]+?)-*\d{5,}-\d+/i)
@@ -73,7 +79,7 @@ export function parseHouse(input: string, facilities: Facility[]): HouseImport {
   if (etape) {
     const kind = etape[2].split('-').filter((w) => !/^(sauna|jacuzzi|zwembad|stoombad)$/i.test(w)).join(' ')
     name = `${kind} ${etape[1].replace(/-/g, ' ')}`
-  } else if (text) {
+  } else if (text && !wholePage) {
     name = text.split(/[\n,|]/)[0]
   }
 
@@ -84,9 +90,9 @@ export function parseHouse(input: string, facilities: Facility[]): HouseImport {
   return {
     url,
     name: name.trim().slice(0, 60),
-    bedrooms: number(/(?<!\d)(\d{1,2}) ?(?:slaapkamers?|slpk)/),
-    bathrooms: number(/(?<!\d)(\d{1,2}) ?badkamers?/),
-    sleeps: number(SLEEPS),
+    bedrooms: number(/(?<!\d)(\d{1,2}) ?(?:slaapkamers?|slpk)/) || fromPage.bedrooms,
+    bathrooms: number(/(?<!\d)(\d{1,2}) ?badkamers?/) || fromPage.bathrooms,
+    sleeps: number(SLEEPS) || fromPage.sleeps,
     petsAllowed: /huisdier(?:en)?:? (?:zijn )?(?:toegestaan|toegelaten|welkom)/.test(words),
     facilityIds: facilities.filter((f) => has(f.name)).map((f) => f.id),
   }
