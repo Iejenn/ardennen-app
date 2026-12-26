@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from './auth'
 import { reasonText, rpc, supabase, type RpcResult } from './supabase'
-import type { Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Profile, Room, RoomMember, Trip, Vote } from './types'
+import type { Activity, ActivityVote, Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Plan, Profile, Room, RoomMember, Trip, Vote } from './types'
 
 // Alle familiegegevens in één keer. Het gaat om een paar honderd rijen, dus alles
 // opnieuw laden na een wijziging is eenvoudiger dan alles apart bijhouden.
@@ -19,6 +19,9 @@ type Data = {
   expenseShares: ExpenseShare[]
   rooms: Room[]
   roomMembers: RoomMember[]
+  plans: Plan[] | null // null = 008 is nog niet gedraaid
+  activities: Activity[] | null
+  activityVotes: ActivityVote[]
 }
 
 type FamilyState = Data & {
@@ -44,15 +47,18 @@ async function fetchAll(): Promise<Data | null> {
     supabase.from('expenses').select('*').order('created_at'),
     supabase.from('expense_shares').select('*'),
   ])
-  // Apart: ontbreken deze tabellen nog (004 niet gedraaid), dan werkt de rest gewoon
-  const [rooms, members] = await Promise.all([
+  // Apart: ontbreken deze tabellen nog (004 of 008 niet gedraaid), dan werkt de rest gewoon
+  const [rooms, members, plans, activities, activityVotes] = await Promise.all([
     supabase.from('trip_rooms').select('*'),
     supabase.from('trip_room_members').select('*'),
+    supabase.from('trip_plans').select('*'),
+    supabase.from('activities').select('*').order('name'),
+    supabase.from('activity_votes').select('*'),
   ])
   if (results.some((r) => r.error)) return null
   const [profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares] =
     results.map((r) => r.data) as unknown[]
-  return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares, rooms: rooms.data ?? [], roomMembers: members.data ?? [] } as Data
+  return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares, rooms: rooms.data ?? [], roomMembers: members.data ?? [], plans: plans.data, activities: activities.data, activityVotes: activityVotes.data ?? [] } as Data
 }
 
 export function FamilyProvider({ me, children }: { me: Profile; children: ReactNode }) {

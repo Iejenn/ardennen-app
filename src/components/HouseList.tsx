@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useFamily } from '../lib/family'
 import { count, euro } from '../lib/format'
-import { parseHouse } from '../lib/houseImport'
+import { parseHouse, parsePage, type HousePage } from '../lib/houseImport'
+import { rpc } from '../lib/supabase'
 import { facilityScores, rateHouse } from '../lib/rating'
 import { peakNeeds, type Needs } from '../lib/rooms'
 import type { House, Trip } from '../lib/types'
@@ -125,32 +126,48 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
   )
   const [busy, setBusy] = useState(false)
   const [pasted, setPasted] = useState('')
-  const [imported, setImported] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [imported, setImported] = useState('') // melding: wat er gevonden is
 
   // De wens "Meerdere badkamers" volgt vanzelf uit het aantal
-  const multipleBathrooms = facilities.filter((f) => f.name.toLowerCase() === 'meerdere badkamers').map((f) => f.id)
   function changeBathrooms(value: string) {
     setBathrooms(value)
     if (value === '') return
-    const next = new Set(selected)
-    for (const id of multipleBathrooms) {
-      if (Number(value) > 1) next.add(id)
-      else next.delete(id)
-    }
-    setSelected(next)
+    setSelected((old) => {
+      const next = new Set(old)
+      for (const f of facilities.filter((x) => x.name.toLowerCase() === 'meerdere badkamers')) {
+        if (Number(value) > 1) next.add(f.id)
+        else next.delete(f.id)
+      }
+      return next
+    })
   }
 
-  // Vult alleen aan wat gevonden is; wat je zelf al invulde blijft staan
-  function fillIn() {
-    const found = parseHouse(pasted, facilities)
+  // Eerst wat in de link of tekst staat, daarna de pagina zelf. Vult alleen in wat gevonden is.
+  async function fillIn(input: string) {
+    const found = parseHouse(input, facilities)
     if (found.url) setUrl(found.url)
-    if (found.name && !name) setName(found.name)
-    if (found.bedrooms) setBedrooms(found.bedrooms)
-    if (found.bathrooms) setBathrooms(found.bathrooms)
-    if (found.sleeps) setSleeps(found.sleeps)
+    if (found.name) setName((old) => old || found.name)
     if (found.petsAllowed) setPetsAllowed(true)
-    setSelected(new Set([...selected, ...found.facilityIds, ...(Number(found.bathrooms) > 1 ? multipleBathrooms : [])]))
-    setImported(true)
+    setSelected((old) => new Set([...old, ...found.facilityIds]))
+
+    setReading(true)
+    const page = found.url ? await rpc('read_house_page', { p_url: found.url }) : { ok: false }
+    setReading(false)
+    const onPage = page.ok ? parsePage(page as HousePage) : { bedrooms: '', bathrooms: '', sleeps: '' }
+    const beds = found.bedrooms || onPage.bedrooms
+    const baths = found.bathrooms || onPage.bathrooms
+    const places = found.sleeps || onPage.sleeps
+    if (beds) setBedrooms(beds)
+    if (baths) changeBathrooms(baths)
+    if (places) setSleeps(places)
+
+    const got = [beds && count(Number(beds), 'slaapkamer', 'slaapkamers'), baths && count(Number(baths), 'badkamer', 'badkamers'), places && count(Number(places), 'slaapplek', 'slaapplekken')].filter(Boolean)
+    const missing = [!beds && 'slaapkamers', !baths && 'badkamers', !places && 'slaapplekken'].filter(Boolean)
+    setImported([
+      got.length > 0 && `Gevonden: ${got.join(', ')}. Controleer het even.`,
+      missing.length > 0 && `Niet gevonden: ${missing.join(', ')}. Vul dat zelf in.`,
+    ].filter(Boolean).join(' '))
   }
 
   function toggle(id: string) {
@@ -191,12 +208,20 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
             Plak de link of tekst van de huizensite
             <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={3} placeholder="https://" />
           </label>
-          <button type="button" className="btn btn-small" disabled={!pasted.trim()} onClick={fillIn}>Vul in wat bekend is</button>
-          {imported && <p className="small" role="status">Ingevuld wat erin stond. Controleer het hieronder en vul de rest zelf aan.</p>}
+          <button type="button" className="btn btn-small" disabled={!pasted.trim() || reading} onClick={() => void fillIn(pasted)}>{reading ? 'Pagina lezen…' : 'Vul in wat bekend is'}</button>
+          {imported && <p className="small" role="status">{imported}</p>}
         </div>
       )}
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
       <label>Link naar het huis<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
+      {house && url && (
+        <div>
+          <button type="button" className="btn btn-small" disabled={reading} onClick={() => void fillIn(url)}>
+            {reading ? 'Pagina lezen…' : 'Kamers ophalen via de link'}
+          </button>
+          {imported && <p className="small" role="status">{imported}</p>}
+        </div>
+      )}
       {photosReady && (
         <label>
           Link naar foto

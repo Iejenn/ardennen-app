@@ -20,8 +20,47 @@ function decode(s: string): string {
   }
 }
 
-// Haalt uit een geplakte link en/of tekst wat we al weten. De app kan de huizensite
-// zelf niet openen (browsers blokkeren dat), maar in de link staat vaak genoeg.
+// Tekst van de huizenpagina, opgehaald door de database (read_house_page)
+export type HousePage = { head?: string | null; data?: string | null; text?: string | null }
+
+const first = (text: string, ...patterns: RegExp[]) => {
+  for (const p of patterns) {
+    const found = text.match(p)?.[1]
+    if (found && Number(found) > 0) return found
+  }
+  return ''
+}
+
+const SLEEPS = /(?<!\d)(\d{1,3}) ?(?:personen|persoons|pers\b|slaapplaatsen|slaapplekken)/
+
+// Zoekt de aantallen op een pagina. Alleen meervoud telt: in de indeling staat vaak
+// "Niveau 1 Slaapkamer 1", en dat is niet "1 slaapkamer".
+export function parsePage(page: HousePage): Pick<HouseImport, 'bedrooms' | 'bathrooms' | 'sleeps'> {
+  const head = (page.head ?? '').toLowerCase()
+  const data = page.data ?? ''
+  const text = (page.text ?? '').replace(/\s+/g, ' ').toLowerCase()
+  const before = (word: string) => first(text, new RegExp(`(?<![\\d.,/-])(\\d{1,2}) ?(?:aparte |ruime |luxe )?${word}(?:s|\\(s\\))`))
+  const after = (word: string) => first(text, new RegExp(`${word}(?:s|\\(s\\)) ?:? ?(\\d{1,2})(?![\\d.,/])`))
+
+  // "6 slaapkamers 3 badkamers" of "Slaapkamers 6 Badkamers 3": kies de leesrichting die voor beide klopt
+  let bedrooms = before('slaapkamer')
+  let bathrooms = before('badkamer')
+  if (!(bedrooms && bathrooms) && after('slaapkamer') && after('badkamer')) {
+    bedrooms = after('slaapkamer')
+    bathrooms = after('badkamer')
+  }
+
+  // Ardennes-Etape: "24 Personen - 6 Kamers" bovenaan, en verderop "Slaapkamer 1", "Slaapkamer 2", …
+  const summary = text.match(/(\d{1,3}) personen ?[-–|·] ?(\d{1,2}) kamers/)
+  const numbered = Math.max(0, ...[...text.matchAll(/slaapkamer (\d{1,2})(?!\d)/g)].map((m) => Number(m[1])))
+  return {
+    bedrooms: first(data, /"numberOfBedrooms"\s*:\s*"?(\d{1,2})/) || summary?.[2] || bedrooms || (numbered ? String(numbered) : ''),
+    bathrooms: first(data, /"numberOfBathrooms(?:Total)?"\s*:\s*"?(\d{1,2})/) || bathrooms,
+    sleeps: first(head, SLEEPS) || summary?.[1] || first(text, SLEEPS),
+  }
+}
+
+// Haalt uit een geplakte link en/of tekst wat we al weten; in de link zelf staat vaak al genoeg
 export function parseHouse(input: string, facilities: Facility[]): HouseImport {
   const url = input.match(/https?:\/\/[^\s<>"]+/i)?.[0] ?? ''
   const path = decode(url.replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, ''))
@@ -47,7 +86,7 @@ export function parseHouse(input: string, facilities: Facility[]): HouseImport {
     name: name.trim().slice(0, 60),
     bedrooms: number(/(?<!\d)(\d{1,2}) ?(?:slaapkamers?|slpk)/),
     bathrooms: number(/(?<!\d)(\d{1,2}) ?badkamers?/),
-    sleeps: number(/(?<!\d)(\d{1,3}) ?(?:personen|persoons|pers\b|slaapplaatsen|slaapplekken)/),
+    sleeps: number(SLEEPS),
     petsAllowed: /huisdier(?:en)?:? (?:zijn )?(?:toegestaan|toegelaten|welkom)/.test(words),
     facilityIds: facilities.filter((f) => has(f.name)).map((f) => f.id),
   }

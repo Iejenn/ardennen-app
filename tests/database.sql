@@ -26,6 +26,7 @@ DO $$ BEGIN
 END $$;
 SELECT pg_temp.expect('foute code', public.join_family('FOUT'), 'wrong_code');
 SELECT pg_temp.expect('lege code', public.join_family(NULL), 'wrong_code');
+SELECT pg_temp.expect('gast plant', public.save_plan(NULL,gen_random_uuid(),'2027-01-01','dinner','X'), 'not_allowed');
 SELECT pg_temp.expect('gast maakt gezin', public.save_household(NULL,'X'), 'not_allowed');
 SELECT pg_temp.expect('gast voegt faciliteit toe', public.add_facility('X'), 'not_allowed');
 SELECT pg_temp.expect('gast vraagt code', public.admin_invite_code(), 'not_allowed');
@@ -76,6 +77,57 @@ DO $$ BEGIN ASSERT (SELECT image_url FROM public.houses) = 'https://example.com/
 SELECT pg_temp.expect('intern adres in huis', public.save_house(:'house',:'trip','Huis',5,10,false,'http://127.0.0.1/x',NULL,NULL,ARRAY[:'fac']::uuid[],3), 'ok');
 SELECT pg_temp.expect('intern adres', public.set_house_image(:'house'), 'no_image');
 SELECT pg_temp.expect('foto onbekend huis', public.set_house_image(gen_random_uuid(),'https://example.com/a.jpg'), 'not_allowed');
+SELECT pg_temp.expect('pagina intern adres', public.read_house_page('http://127.0.0.1/x'), 'unreachable');
+SELECT pg_temp.expect('pagina met poort', public.read_house_page('https://example.com:5432/x'), 'unreachable');
+DO $$ BEGIN
+  BEGIN PERFORM public.fetch_house_page('https://example.com'); RAISE EXCEPTION 'ophaalfunctie is open'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+-- Pagina met meerdere scripts: de tekst ertussen moet blijven staan
+RESET ROLE;
+CREATE OR REPLACE FUNCTION public.fetch_house_page(p_url text) RETURNS text LANGUAGE sql SET search_path = pg_catalog, public AS
+  $$ SELECT '<title>Villa voor 14 personen</title><script>var a="<b>9 slaapkamers</b>"</script><style>p{}</style><p>6 slaapkamers</p><!-- x --><p>3&nbsp;badkamers</p><script type="application/ld+json">{"n":1}</script><p>einde</p>' $$;
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb := public.read_house_page('https://x.nl'); BEGIN
+  ASSERT trim(r->>'text') = 'Villa voor 14 personen 6 slaapkamers 3 badkamers einde', r->>'text';
+  ASSERT trim(r->>'data') = '{"n":1}' AND trim(r->>'head') = 'Villa voor 14 personen', r::text;
+END $$;
+-- Agenda
+SELECT starts_on AS d1, ends_on + 1 AS dx FROM public.trips WHERE id = :'trip' \gset
+SELECT pg_temp.expect('eten', public.save_plan(NULL,:'trip',:'d1','dinner','Lasagne','18:00'), 'ok');
+SELECT pg_temp.expect('buiten reis', public.save_plan(NULL,:'trip',:'dx','dinner','X'), 'invalid_dates');
+SELECT pg_temp.expect('foute soort', public.save_plan(NULL,:'trip',:'d1','snack','X'), 'invalid_input');
+SELECT pg_temp.expect('lege titel', public.save_plan(NULL,:'trip',:'d1','lunch',' '), 'invalid_input');
+SELECT id AS plan FROM public.trip_plans \gset
+SELECT pg_temp.expect('aanpassen', public.save_plan(:'plan',:'trip',:'d1','dinner','Pizza'), 'ok');
+DO $$ BEGIN
+  ASSERT (SELECT title FROM public.trip_plans) = 'Pizza', 'aangepast';
+  BEGIN DELETE FROM public.trip_plans; RAISE EXCEPTION 'direct wissen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT pg_temp.expect('wissen', public.delete_plan(:'plan'), 'ok');
+SELECT pg_temp.expect('lid hernoemt wens', public.rename_facility(:'fac','X'), 'not_allowed');
+-- Uitjes en stemmen
+SELECT pg_temp.expect('uitje', public.save_activity(NULL,'Kajakken','https://example.com'), 'ok');
+SELECT pg_temp.expect('dubbel uitje', public.save_activity(NULL,'kajakken'), 'already_exists');
+SELECT pg_temp.expect('foute link', public.save_activity(NULL,'X','javascript:alert(1)'), 'invalid_input');
+SELECT id AS act FROM public.activities \gset
+SELECT pg_temp.expect('stem', public.set_activity_vote(:'trip',:'act','nice'), 'ok');
+SELECT pg_temp.expect('andere stem', public.set_activity_vote(:'trip',:'act','join'), 'ok');
+SELECT pg_temp.expect('foute stem', public.set_activity_vote(:'trip',:'act','x'), 'invalid_input');
+SELECT pg_temp.expect('uitje inplannen', public.save_plan(NULL,:'trip',:'d1','activity','Kajakken',p_activity_id => :'act'), 'ok');
+DO $$ BEGIN ASSERT (SELECT string_agg(level, ',') FROM public.activity_votes) = 'join', 'één stem per persoon'; END $$;
+SELECT auth.uid() AS maker \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('gast stemt', public.set_activity_vote(:'trip',:'act','join'), 'not_allowed');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.activities) + (SELECT count(*) FROM public.activity_votes) + (SELECT count(*) FROM public.trip_plans) = 0, 'gast ziet geen agenda'; END $$;
+SELECT CASE :'maker' WHEN '00000000-0000-0000-0000-000000000002' THEN '00000000-0000-0000-0000-000000000003' ELSE '00000000-0000-0000-0000-000000000002' END AS ander \gset
+SELECT pg_temp.act(:'ander');
+SELECT pg_temp.expect('ander wist uitje', public.delete_activity(:'act'), 'not_allowed');
+SELECT pg_temp.act(:'maker');
+SELECT pg_temp.expect('maker wist uitje', public.delete_activity(:'act'), 'ok');
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.activity_votes) = 0, 'stemmen mee weg';
+  ASSERT (SELECT count(*) FROM public.trip_plans WHERE activity_id IS NULL) = 1, 'planning blijft staan';
+END $$;
 SELECT pg_temp.expect('lid kiest huis', public.choose_house(:'house',true), 'not_allowed');
 SELECT pg_temp.expect('lid verwijdert reis', public.delete_trip(:'trip'), 'not_allowed');
 
@@ -153,6 +205,9 @@ SELECT pg_temp.expect('tweede claim', public.claim_person(:'pb2'), 'already_link
 DO $$ BEGIN ASSERT (SELECT household_id IS NOT NULL FROM public.profiles WHERE id = auth.uid()), 'claim zet gezin'; END $$;
 -- Beheerder draait terug, daarna zelf bij een gezin aansluiten
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('hernoemen', public.rename_facility(:'fac','Zoutgrot'), 'ok');
+SELECT pg_temp.expect('lege naam', public.rename_facility(:'fac',' '), 'invalid_input');
+SELECT pg_temp.expect('dubbele naam', public.rename_facility(:'fac',(SELECT lower(name) FROM public.facilities WHERE id <> :'fac' LIMIT 1)), 'already_exists');
 SELECT pg_temp.expect('zelfde gezin houdt persoon', public.admin_update_user('00000000-0000-0000-0000-000000000004','familielid',false,:'hb'), 'ok');
 DO $$ BEGIN ASSERT (SELECT person_id IS NOT NULL FROM public.profiles WHERE username = 'gast1'), 'persoon blijft'; END $$;
 SELECT pg_temp.expect('terugdraaien', public.admin_update_user('00000000-0000-0000-0000-000000000004','familielid',false,NULL), 'ok');

@@ -16,6 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <nav className="nav">
             <NavLink to="/" end>Reizen</NavLink>
             <NavLink to="/wensen">Wensen</NavLink>
+            <NavLink to="/uitjes">Uitjes</NavLink>
             <NavLink to="/gezinnen">Gezinnen</NavLink>
             {profile?.role === 'beheerder' && <NavLink to="/beheer">Beheer</NavLink>}
           </nav>

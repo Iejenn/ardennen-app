@@ -84,3 +84,21 @@ export type ExpenseShare = { expense_id: string; household_id: string; shares: n
 // Gedeelde kamers per reis; wie hier niet in staat volgt de slaapkeuze van zijn gezin
 export type Room = { id: string; trip_id: string; double_bed: boolean }
 export type RoomMember = { trip_id: string; person_id: string; room_id: string }
+
+// Agenda: eten en activiteiten per dag
+export type PlanKind = 'breakfast' | 'lunch' | 'dinner' | 'activity'
+export type Plan = {
+  id: string
+  trip_id: string
+  day: string // 'YYYY-MM-DD'
+  kind: PlanKind
+  title: string
+  starts_at: string | null // 'HH:MM:SS'
+  household_id: string | null // wie het regelt
+  activity_id: string | null // uit de lijst met uitjes
+  notes: string | null
+}
+
+export type Activity = { id: string; name: string; url: string | null; notes: string | null; added_by: string | null }
+export type ActivityLevel = 'nice' | 'want' | 'join'
+export type ActivityVote = { trip_id: string; activity_id: string; profile_id: string; level: ActivityLevel }

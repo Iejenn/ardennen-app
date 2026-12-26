@@ -1,25 +1,26 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import Agenda from '../components/Agenda'
 import CostList from '../components/CostList'
 import HouseList from '../components/HouseList'
 import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
-import { count, countdown, formatDay, formatRange, today } from '../lib/format'
+import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
 import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
-type Tab = 'people' | 'houses' | 'costs'
+type Tab = 'people' | 'houses' | 'agenda' | 'costs'
 
 const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', maybe: 'Misschien', no: 'Gaat niet mee' }
 
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons, participation, rooms, roomMembers, me, isAdmin, save } = useFamily()
+  const { trips, households, persons, participation, rooms, roomMembers, plans, me, isAdmin, save } = useFamily()
   const [editing, setEditing] = useState(false)
-  const [tab, setTab] = useState<Tab>('people')
+  const [tab, setTab] = useState<Tab>(() => (location.hash === '#agenda' && plans ? 'agenda' : 'people'))
   const [includeMaybe, setIncludeMaybe] = useState(true)
   const trip = trips.find((t) => t.id === id)
 
@@ -67,7 +68,10 @@ export default function TripPage() {
       <Segmented<Tab>
         label="Onderdeel van de reis"
         value={tab}
-        options={[{ value: 'people', label: 'Wie' }, { value: 'houses', label: 'Huizen' }, { value: 'costs', label: 'Kosten' }]}
+        options={[
+          { value: 'people', label: 'Wie' }, { value: 'houses', label: 'Huizen' },
+          ...(plans ? [{ value: 'agenda' as const, label: 'Agenda' }] : []), { value: 'costs', label: 'Kosten' },
+        ]}
         onChange={setTab}
       />
 
@@ -121,6 +125,7 @@ export default function TripPage() {
         </>
       )}
       {tab === 'houses' && <HouseList trip={trip} needs={needs} pets={pets} householdIds={new Set(joiningHouseholds.map((h) => h.id))} />}
+      {tab === 'agenda' && <Agenda trip={trip} />}
       {tab === 'costs' && <CostList trip={trip} />}
     </>
   )
@@ -219,7 +224,6 @@ function PersonTile({ trip, person, canEdit }: { trip: Trip; person: Person; can
   )
 }
 
-const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10)
 
 // Keuzelijst in plaats van een datumveld: zo kun je alleen dagen binnen de reis kiezen
 function DayPick({ value, label, from, to, onPick }: { value: string; label: string; from: string; to: string; onPick: (d: string) => void }) {

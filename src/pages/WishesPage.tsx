@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useFamily } from '../lib/family'
 import { facilityScores } from '../lib/rating'
-import type { VoteLevel } from '../lib/types'
+import type { Facility, VoteLevel } from '../lib/types'
 
 const LEVELS: { level: VoteLevel; label: string }[] = [
   { level: 'nice', label: 'Leuk' },
@@ -11,7 +11,7 @@ const LEVELS: { level: VoteLevel; label: string }[] = [
 export default function WishesPage() {
   const { me, facilities, votes, isAdmin, save } = useFamily()
   const [name, setName] = useState('')
-  const [editing, setEditing] = useState(false) // beheerder: verwijderknoppen tonen
+  const [editing, setEditing] = useState<string | null>(null) // wens die de beheerder aanpast
   const scores = new Map(facilityScores(facilities, votes).map((s) => [s.facility.id, s]))
 
   async function add(e: FormEvent) {
@@ -21,10 +21,7 @@ export default function WishesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Wensen</h1>
-        {isAdmin && <button className="btn btn-small" onClick={() => setEditing(!editing)}>{editing ? 'Klaar' : 'Lijst aanpassen'}</button>}
-      </div>
+      <h1>Wensen</h1>
       <p className="muted">
         Tik aan wat jij belangrijk vindt; nog een keer tikken haalt je stem weg. “Moet” telt drie keer zo zwaar als “leuk”.
       </p>
@@ -34,20 +31,13 @@ export default function WishesPage() {
           const { must, nice } = scores.get(f.id)!
           const mine = votes.find((v) => v.facility_id === f.id && v.profile_id === me.id)?.level
           const total = [must && `${must}× moet`, nice && `${nice}× leuk`].filter(Boolean).join(', ')
+          if (editing === f.id) return <li key={f.id} className="tile-panel"><FacilityForm facility={f} onDone={() => setEditing(null)} /></li>
           return (
             <li key={f.id} className={`tile ${mine ? 'is-on' : ''}`}>
               <strong>{f.name}</strong>
               <span className="muted small">{total || 'Nog geen stemmen'}</span>
-              {editing ? (
-                <button
-                  className="btn btn-small btn-danger tile-end"
-                  aria-label={`${f.name} verwijderen`}
-                  onClick={() => confirm(`"${f.name}" en alle stemmen erop verwijderen?`) && void save('delete_facility', { p_id: f.id })}
-                >
-                  Verwijderen
-                </button>
-              ) : (
-                <div className="segmented tile-end" role="group" aria-label={`Jouw stem voor ${f.name}`}>
+              <div className="tile-end">
+                <div className="segmented" role="group" aria-label={`Jouw stem voor ${f.name}`}>
                   {LEVELS.map(({ level, label }) => (
                     <button
                       key={level}
@@ -60,7 +50,8 @@ export default function WishesPage() {
                     </button>
                   ))}
                 </div>
-              )}
+                {isAdmin && <button className="tile-link" aria-label={`${f.name} aanpassen`} onClick={() => setEditing(f.id)}>Aanpassen</button>}
+              </div>
             </li>
           )
         })}
@@ -73,5 +64,37 @@ export default function WishesPage() {
         </div>
       </form>
     </>
+  )
+}
+
+// Alleen voor de beheerder
+function FacilityForm({ facility, onDone }: { facility: Facility; onDone: () => void }) {
+  const { save } = useFamily()
+  const [name, setName] = useState(facility.name)
+  const [busy, setBusy] = useState(false)
+
+  async function run(rpcName: string, args: Record<string, unknown>) {
+    setBusy(true)
+    const result = await save(rpcName, { p_id: facility.id, ...args })
+    setBusy(false)
+    if (result.ok) onDone()
+  }
+
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); void run('rename_facility', { p_name: name }) }}>
+      <label>Naam van de wens<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoFocus /></label>
+      <div className="actions">
+        <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
+        <button type="button" className="btn btn-small" onClick={onDone}>Annuleren</button>
+        <button
+          type="button"
+          className="btn btn-small btn-danger"
+          disabled={busy}
+          onClick={() => confirm(`"${facility.name}" en alle stemmen erop verwijderen?`) && void run('delete_facility', {})}
+        >
+          Verwijderen
+        </button>
+      </div>
+    </form>
   )
 }

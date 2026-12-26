@@ -14,6 +14,8 @@ export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ?
 
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
 
+export const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10)
+
 // Aftellen tot de reis; null als hij geweest is
 export function countdown(startsOn: string, endsOn: string, now = today()): string | null {
   const nights = daysBetween(now, startsOn)

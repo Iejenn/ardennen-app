@@ -1,8 +1,9 @@
+import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
-import { parseHouse } from '../src/lib/houseImport.ts'
+import { parseHouse, parsePage } from '../src/lib/houseImport.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
 import { householdNeeds, needsFor, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
 
@@ -120,4 +121,23 @@ test('aftellen tot en tijdens de reis', () => {
   assert.equal(replyTime('2027-02-01', '2027-01-31'), 'nog 1 dag de tijd')
   assert.equal(replyTime('2027-02-01', '2027-02-01'), 'vandaag is de laatste dag')
   assert.equal(replyTime('2027-02-01', '2027-02-02'), 'de reageerdatum is voorbij')
+})
+
+test('kamers van een huizenpagina lezen', () => {
+  const layout = 'Niveau 0 Badkamer Niveau 1 Slaapkamer 1 - 2p Privébadkamer Slaapkamer 2 - 4p Slaapkamer 6 - 2p'
+  const all = (bedrooms: string, bathrooms: string, sleeps: string) => ({ bedrooms, bathrooms, sleeps })
+  assert.deepEqual(parsePage({ head: 'Luxevilla voor 12/14 personen', text: `Menu 2 personen Slaapkamer(s) en badkamer(s) 6 slaapkamer(s) 3 badkamer(s) ${layout}` }), all('6', '3', '14'))
+  assert.deepEqual(parsePage({ text: `24 Personen - 6 Kamers Slaapkamers: 6 Badkamers: 5 ${layout}` }), all('6', '5', '24'))
+  assert.deepEqual(parsePage({ text: 'Slaapkamers 6 Badkamers 3' }), all('6', '3', ''))
+  assert.deepEqual(parsePage({ data: '{"numberOfBedrooms": 7, "numberOfBathroomsTotal": "4"}' }), all('7', '4', ''))
+  // Alleen de indeling: hoogste nummer telt, badkamers blijven onbekend
+  assert.deepEqual(parsePage({ text: layout }), all('6', '', ''))
+  assert.deepEqual(parsePage({}), all('', '', ''))
+})
+
+test('plaats voor het weer: huis, dan bestemming, dan het midden van de Ardennen', () => {
+  assert.equal(weatherPlace('https://www.ardennes-etape.nl/vakantiehuizen-ardennen/La-Roche-En-Ardenne/Luxe-villa-1-01/', 'Durbuy'), 'La Roche En Ardenne')
+  assert.equal(weatherPlace('https://voorbeeld.nl/x', 'Durbuy'), 'Durbuy')
+  assert.equal(weatherPlace(null, 'Belgische Ardennen'), '')
+  assert.equal(weatherPlace(null, null), '')
 })

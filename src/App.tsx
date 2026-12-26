@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import { useAuth } from './lib/auth'
 import { FamilyProvider, useFamily } from './lib/family'
 import { supabase, supabaseConfigured } from './lib/supabase'
+import ActivitiesPage from './pages/ActivitiesPage'
 import AdminPage from './pages/AdminPage'
 import ClaimPage from './pages/ClaimPage'
 import HouseholdsPage from './pages/HouseholdsPage'
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/reis/:id" element={<TripPage />} />
           <Route path="/wensen" element={<WishesPage />} />
+          <Route path="/uitjes" element={<ActivitiesPage />} />
           <Route path="/gezinnen" element={<HouseholdsPage />} />
           {/* Alleen weergave; de echte rechtencontrole zit in de database */}
           {profile.role === 'beheerder' && <Route path="/beheer" element={<AdminPage />} />}

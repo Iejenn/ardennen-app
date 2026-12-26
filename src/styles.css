@@ -135,6 +135,20 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .countdown { font-weight: 600; color: var(--accent); }
 .stats-4 { grid-template-columns: repeat(4, 1fr); }
 
+/* ---------- agenda ---------- */
+.day { padding: 12px 14px; }
+.day.is-today { border-color: var(--accent); }
+.day h3::first-letter { text-transform: uppercase; }
+.card.day > .plans { margin-top: 8px; }
+.weather { white-space: nowrap; }
+.plans { list-style: none; padding: 0; margin: 0; }
+.plan { font: inherit; color: inherit; text-align: left; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); padding: 8px 0; cursor: pointer; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: baseline; overflow-wrap: anywhere; }
+.plan-kind { font-size: 0.8rem; color: var(--muted); }
+.plan-kind.is-activity { color: var(--accent); }
+.plan-notes { display: block; }
+.day-actions { display: flex; gap: 20px; }
+.card.day > .day-actions { margin-top: 2px; }
+
 /* ---------- tegels ---------- */
 /* dense: een opengeklapt paneel komt onder de rij, de buurtegel blijft ernaast staan */
 .tiles { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); grid-auto-flow: dense; gap: 10px; }
@@ -145,6 +159,11 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .tile > .tile-end { margin-top: auto; }
 .tile .segmented { width: 100%; }
 .tile .segmented button { flex: 1; padding: 8px 4px; }
+.tiles-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.tile-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+.tile-planned { font-weight: 600; color: var(--yes-text); }
+.tile-end > .tile-panel { margin-top: 10px; }
+a.tile-link { text-decoration: none; }
 .tile-link { font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--accent); background: none; border: 0; padding: 8px 0 2px; cursor: pointer; text-align: left; }
 .tile-panel { grid-column: 1 / -1; padding: 14px; border-radius: 8px; background: var(--bg); display: flex; flex-direction: column; gap: 14px; }
 .tile-panel h4 { margin: 0; }
@@ -160,7 +179,11 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .code { font: 700 1.5rem ui-monospace, monospace; letter-spacing: 0.08em; }
 
 /* Smalle telefoons: alleen het logo, zodat het menu op één regel past */
-@media (max-width: 480px) { .brand span { display: none; } }
+@media (max-width: 480px) {
+  .brand span { display: none; }
+  .topbar .nav { flex: 1; justify-content: space-between; gap: 0; }
+  .topbar .nav a { padding: 8px 4px; font-size: 0.875rem; }
+}
 @media (min-width: 640px) {
   .nav a { padding: 8px 12px; }
   .stats:not(.stats-4) { grid-template-columns: repeat(6, 1fr); }
