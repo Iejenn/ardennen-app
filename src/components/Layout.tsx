@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { isStandalone, openInstall } from '../lib/install'
 import { supabase } from '../lib/supabase'
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -25,6 +26,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <main className="content">{children}</main>
       <footer className="footer">
         <span>Ingelogd als {profile?.display_name}</span>
+        {!isStandalone() && <button className="btn btn-link btn-small" onClick={openInstall}>Zet op startscherm</button>}
         <button className="btn btn-link btn-small" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>
       </footer>
     </>

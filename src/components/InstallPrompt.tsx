@@ -1,23 +1,18 @@
 import { useEffect, useState } from 'react'
+import { isStandalone, OPEN_INSTALL } from '../lib/install'
 
 // Pop-up om de site als app op het beginscherm te zetten.
 // * Android/Chrome: de browser geeft een "beforeinstallprompt"-event; wij tonen
 //   een eigen knop die de echte installatie start.
 // * iPhone/iPad: Safari heeft geen installatieknop, dus we tonen uitleg
 //   (Deel-knop → "Zet op beginscherm").
-// Niet tonen als de app al geïnstalleerd is, of als iemand "Later" koos (14 dagen).
+// Niet vanzelf tonen als de app al geïnstalleerd is, of als iemand "Later" koos (14 dagen).
+// Zelf openen kan altijd met "Zet op startscherm" onderaan de app.
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 
 const KEY = 'ardennen-install-dismissed'
 const SNOOZE_DAYS = 14
-
-function isStandalone(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
-}
 
 function isIos(): boolean {
   const ua = navigator.userAgent
@@ -36,26 +31,30 @@ function snoozed(): boolean {
 
 export default function InstallPrompt() {
   const [androidEvent, setAndroidEvent] = useState<InstallEvent | null>(null)
-  const [showIos, setShowIos] = useState(false)
-  const [hidden, setHidden] = useState(() => isStandalone() || snoozed())
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    if (hidden) return
+    if (isStandalone()) return
     const onPrompt = (e: Event) => {
       e.preventDefault() // eigen pop-up i.p.v. de standaard browserbalk
+      // Altijd bewaren: de knop onderaan de app heeft hem ook na "Later" nodig
       setAndroidEvent(e as InstallEvent)
+      if (!snoozed()) setOpen(true)
     }
-    const onInstalled = () => setHidden(true)
+    const onInstalled = () => setOpen(false)
+    const onOpen = () => setOpen(true)
     window.addEventListener('beforeinstallprompt', onPrompt)
     window.addEventListener('appinstalled', onInstalled)
+    window.addEventListener(OPEN_INSTALL, onOpen)
     // iPhone: even wachten zodat de pop-up niet meteen over het inloggen valt
-    const t = isIos() ? window.setTimeout(() => setShowIos(true), 1500) : undefined
+    const t = isIos() && !snoozed() ? window.setTimeout(() => setOpen(true), 1500) : undefined
     return () => {
       window.removeEventListener('beforeinstallprompt', onPrompt)
       window.removeEventListener('appinstalled', onInstalled)
+      window.removeEventListener(OPEN_INSTALL, onOpen)
       if (t) window.clearTimeout(t)
     }
-  }, [hidden])
+  }, [])
 
   function later() {
     try {
@@ -63,18 +62,19 @@ export default function InstallPrompt() {
     } catch {
       /* privémodus: dan gewoon alleen voor nu verbergen */
     }
-    setHidden(true)
+    setOpen(false)
   }
 
   async function install() {
     if (!androidEvent) return
     await androidEvent.prompt()
     const { outcome } = await androidEvent.userChoice
-    if (outcome === 'accepted') setHidden(true)
+    setAndroidEvent(null) // de browser laat zo'n vraag maar één keer gebruiken
+    if (outcome === 'accepted') setOpen(false)
     else later()
   }
 
-  if (hidden || (!androidEvent && !showIos)) return null
+  if (!open) return null
 
   return (
     <div className="install-sheet" role="dialog" aria-labelledby="install-title">
@@ -83,10 +83,16 @@ export default function InstallPrompt() {
         <h2 id="install-title">Zet Ardennen App op je telefoon</h2>
         {androidEvent ? (
           <p>Installeer de app op je beginscherm: sneller openen, net als een gewone app.</p>
+        ) : !isIos() ? (
+          <ol className="install-steps">
+            <li>Open deze pagina in <b>Chrome</b> (dus niet binnen WhatsApp)</li>
+            <li>Tik rechtsboven op <b>⋮</b></li>
+            <li>Kies <b>Toevoegen aan startscherm</b> of <b>App installeren</b></li>
+          </ol>
         ) : (
           <ol className="install-steps">
             <li>
-              Tik onderin op <b>Deel</b> <ShareIcon />
+              Tik in Safari op <b>Deel</b> <ShareIcon /> (soms eerst op <b>⋯</b>)
             </li>
             <li>
               Kies <b>Zet op beginscherm</b> <span aria-hidden="true">➕</span>
