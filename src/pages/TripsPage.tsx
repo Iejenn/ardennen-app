@@ -52,7 +52,7 @@ function TripCard({ trip }: { trip: Trip }) {
   const left = countdown(trip.starts_on, trip.ends_on)
 
   return (
-    <Link to={`/reis/${trip.id}`} className="card card-link">
+    <Link to={`/reis/${trip.id}`} className={`card card-link ${past ? '' : 'forest'}`}>
       {album.length > 0 && <TripMemory tripId={trip.id} photos={album} />}
       <h2>{trip.name}</h2>
       <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>

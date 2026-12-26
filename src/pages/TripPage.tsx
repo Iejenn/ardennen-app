@@ -48,7 +48,7 @@ export default function TripPage() {
       {editing ? (
         <TripForm trip={trip} onDone={() => setEditing(false)} />
       ) : (
-        <div className="trip-head">
+        <div className="card trip-head forest">
           <h1>{trip.name}</h1>
           <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
           {left && <p className="countdown">{left}</p>}

@@ -95,7 +95,7 @@ export default function QuizPage() {
     <>
       <h1>Fotoquiz</h1>
       {!me.person_id ? (
-        <section className="card">
+        <section className="card forest">
           <h2>Wie ben jij?</h2>
           {canClaim ? (
             <>
@@ -117,7 +117,7 @@ export default function QuizPage() {
           <button className="btn btn-small" onClick={() => (round && !result ? setProblem(null) : void next())}>Opnieuw proberen</button>
         </div>
       ) : (
-        <section className="card quiz">
+        <section className="card forest quiz">
           <h2>In welk jaar was dit?</h2>
           {/* Vaste hoogte, met en zonder foto, zodat de knoppen niet verspringen */}
           <div className="polaroid-table">

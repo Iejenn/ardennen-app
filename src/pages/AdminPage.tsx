@@ -18,7 +18,7 @@ export default function AdminPage() {
   return (
     <>
       <h1>Beheer</h1>
-      <section className="card">
+      <section className="card forest">
         <h2>Familiecode</h2>
         <p>Stuur deze code samen met de link van de app naar je familie. Zonder code ziet een nieuw account niets.</p>
         <p className="code">{code || '…'}</p>
