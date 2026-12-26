@@ -184,8 +184,6 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .vote-pair { display: flex; gap: 6px; }
 .vote-pair .heart { margin-right: 0; }
 .idea-more { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
-.idea-more .segmented { width: 100%; }
-.idea-more .segmented button { flex: 1; padding: 8px 4px; }
 .ideas .form { padding: 12px 0; }
 .weather { white-space: nowrap; }
 .plans { list-style: none; padding: 0; margin: 0; }

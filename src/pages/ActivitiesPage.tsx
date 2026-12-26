@@ -3,13 +3,7 @@ import { Link } from 'react-router-dom'
 import { useFamily } from '../lib/family'
 import { byVotes } from '../lib/activities'
 import { count, formatDay, today } from '../lib/format'
-import type { Activity, ActivityLevel, Trip } from '../lib/types'
-
-const LEVELS: { level: ActivityLevel; label: string; who: string }[] = [
-  { level: 'nice', label: 'Leuk', who: 'Vindt het leuk' },
-  { level: 'want', label: 'Wil ik doen', who: 'Wil dit doen' },
-  { level: 'join', label: 'Ik ga mee', who: 'Gaat mee' },
-]
+import type { Activity, Trip } from '../lib/types'
 
 // Vaste lijst met ideeën voor alle reizen. Stemmen telt voor de eerstvolgende reis; inplannen doe je in de agenda.
 export default function ActivitiesPage() {
@@ -48,10 +42,11 @@ function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity
   const { me, isAdmin, profiles, plans, activityVotes, save } = useFamily()
   const [editing, setEditing] = useState(false)
   const votes = activityVotes.filter((v) => v.trip_id === trip?.id && v.activity_id === a.id)
-  const mine = votes.find((v) => v.profile_id === me.id)?.level
+  const mine = votes.some((v) => v.profile_id === me.id)
+  const names = votes.map((v) => profiles.find((p) => p.id === v.profile_id)?.display_name ?? '?')
   const planned = (plans ?? []).filter((p) => p.trip_id === trip?.id && p.activity_id === a.id)
-  // Nog een keer tikken haalt je stem weg
-  const vote = (level: ActivityLevel) => trip && void save('set_activity_vote', { p_trip_id: trip.id, p_activity_id: a.id, p_level: mine === level ? null : level })
+  // Zin in of niet. De database kent ook 'want' en 'join' (oude stemmen); die tellen gewoon als hartje.
+  const vote = () => trip && void save('set_activity_vote', { p_trip_id: trip.id, p_activity_id: a.id, p_level: mine ? null : 'nice' })
 
   if (open && editing) return <li><ActivityForm activity={a} onDone={() => setEditing(false)} /></li>
   return (
@@ -62,7 +57,7 @@ function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity
           {planned.length > 0 && <span className="small tile-planned">Gepland op {planned.map((p) => formatDay(p.day)).join(', ')}</span>}
         </button>
         {trip && (
-          <button className="heart" aria-pressed={Boolean(mine)} aria-label={`${a.name}: zin in, ${count(votes.length, 'stem', 'stemmen')}`} onClick={() => vote(mine ?? 'nice')}>
+          <button className="heart" aria-pressed={mine} aria-label={`${a.name}: zin in, ${count(votes.length, 'stem', 'stemmen')}`} onClick={vote}>
             {mine ? '♥' : '♡'}{votes.length > 0 && <span>{votes.length}</span>}
           </button>
         )}
@@ -70,15 +65,7 @@ function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity
       {open && (
         <div className="idea-more">
           {a.notes && <p className="small">{a.notes}</p>}
-          {trip && (
-            <div className="segmented" role="group" aria-label={`Jouw stem voor ${a.name}`}>
-              {LEVELS.map(({ level, label }) => <button key={level} type="button" aria-pressed={mine === level} onClick={() => vote(level)}>{label}</button>)}
-            </div>
-          )}
-          {LEVELS.map(({ level, who }) => {
-            const names = votes.filter((v) => v.level === level).map((v) => profiles.find((p) => p.id === v.profile_id)?.display_name ?? '?')
-            return names.length > 0 && <p key={level} className="muted small">{who}: {names.join(', ')}</p>
-          })}
+          {trip && <p className="muted small">{names.length ? `Zin in: ${names.join(', ')}` : 'Nog geen hartjes'}</p>}
           <div className="tile-links">
             {a.url && <a className="tile-link" href={a.url} target="_blank" rel="noopener noreferrer">Bekijk</a>}
             {(isAdmin || a.added_by === me.id) && <button className="tile-link" aria-label={`${a.name} aanpassen`} onClick={() => setEditing(true)}>Aanpassen</button>}
