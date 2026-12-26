@@ -1,5 +1,5 @@
 import { isFormer, tripHouseholds, tripPersons } from '../src/lib/members.ts'
-import { quizYears, ranking } from '../src/lib/quiz.ts'
+import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
 import type { Household, Participation, Person, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
@@ -204,4 +204,16 @@ test('fotoquiz: jaren op volgorde en gedeelde plekken', () => {
   const persons = ['A', 'B', 'C', 'D'].map((name) => ({ id: name, name }) as Person)
   const s = (person_id: string, points: number) => ({ person_id, points, correct: 1, played: 1 })
   assert.deepEqual(ranking([s('A', -1), s('C', 3), s('weg', 9), s('B', 3), s('D', 6)], persons).map((x) => `${x.rank}${x.name}`), ['1D', '2B', '2C', '4A'])
+})
+
+test('de tijdlijn rolt van je keuze naar het goede jaar', () => {
+  for (let last = 1; last <= 12; last++)
+    for (let from = 0; from <= last; from++)
+      for (let to = 0; to <= last; to++) {
+        const path = rollPath(from, to, last)
+        assert.equal(path(0), from)
+        assert.ok(Math.abs(path(1) - to) < 1e-9, `${from} naar ${to} van ${last}: ${path(1)}`)
+        for (let p = 0; p <= 1; p += 0.05) assert.ok(path(p) >= 0 && path(p) <= last)
+      }
+  assert.equal(rollPath(0, 0, 0)(0.5), 0)
 })

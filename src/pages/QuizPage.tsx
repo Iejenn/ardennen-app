@@ -13,6 +13,8 @@ import ClaimPage from './ClaimPage'
 type Round = { round_id: string; photo_id: string; counts: boolean }
 type Result = { correct: boolean; year: number; trip: string; points: number }
 
+const FLY_MS = 380 // gelijk aan polaroid-fly in styles.css
+
 // Elke foto ligt net wat anders op tafel: -3 tot 3 graden, vast per vraag
 const tilt = (id?: string) => (id ? (parseInt(id.slice(0, 2), 16) % 7) - 3 : -2)
 
@@ -23,7 +25,10 @@ export default function QuizPage() {
   const [choosing, setChoosing] = useState(false) // bezig met "Wie ben jij?"
   const years = quizYears(trips, today())
   const [round, setRound] = useState<Round | null>(null)
-  const [result, setResult] = useState<Result | null>(null)
+  const [verdict, setVerdict] = useState<Result | null>(null)
+  const [rolling, setRolling] = useState(false) // de tijdlijn rolt nog, dus het antwoord blijft geheim
+  const [leaving, setLeaving] = useState(false) // de oude polaroid vliegt weg
+  const result = rolling ? null : verdict
   const [url, setUrl] = useState<string>()
   const [year, setYear] = useState(() => years[Math.floor(years.length / 2)])
   const [scores, setScores] = useState<QuizScore[] | null>(null)
@@ -41,11 +46,17 @@ export default function QuizPage() {
 
   const next = useCallback(async (previous?: string) => {
     setBusy(true)
-    const r = await rpc('start_quiz', previous ? { p_previous: previous } : {})
+    setLeaving(previous !== undefined)
+    // Even wachten tot de oude foto weg is; de nieuwe wordt intussen al opgehaald
+    const [r] = await Promise.all([
+      rpc('start_quiz', previous ? { p_previous: previous } : {}),
+      new Promise((done) => setTimeout(done, previous ? FLY_MS : 0)),
+    ])
     setBusy(false)
+    setLeaving(false)
     if (!r.ok) return setProblem(r.reason ?? 'error')
     setProblem(null)
-    setResult(null)
+    setVerdict(null)
     setUrl(undefined)
     setRound(r as unknown as Round)
   }, [])
@@ -82,8 +93,15 @@ export default function QuizPage() {
       if (r.reason === 'not_found') return next(round.photo_id)
       return setProblem(r.reason ?? 'error')
     }
-    setResult(r as unknown as Result)
-    setYear(r.year as number)
+    setVerdict(r as unknown as Result)
+    setRolling(true)
+  }
+
+  // Uitgerold, of overgeslagen door te tikken. De ranglijst pas nu: die zou het antwoord verklappen.
+  function reveal() {
+    if (!verdict) return
+    setRolling(false)
+    setYear(verdict.year)
     void loadScores()
   }
 
@@ -122,14 +140,14 @@ export default function QuizPage() {
           {/* Vaste hoogte, met en zonder foto, zodat de knoppen niet verspringen */}
           <div className="polaroid-table">
             <div key={round?.round_id} className="polaroid-stack" style={{ rotate: `${tilt(round?.round_id)}deg` }}>
-              <figure className="polaroid">
+              <figure className={`polaroid ${result && !result.correct ? 'is-shaking' : ''} ${leaving ? 'is-leaving' : ''}`}>
                 {url ? <img src={url} alt="Foto van een van onze reizen" /> : <div className="polaroid-empty" />}
                 <figcaption>{result ? result.year : `${year}?`}</figcaption>
                 {result && <span className={`stamp ${result.correct ? 'is-good' : 'is-wrong'}`} aria-hidden="true">{result.correct ? 'Goed!' : 'Mis!'}</span>}
               </figure>
             </div>
           </div>
-          <YearPicker years={years} value={year} onChange={setYear} disabled={result !== null} />
+          <YearPicker years={years} value={year} onChange={setYear} disabled={verdict !== null} rollTo={rolling ? verdict?.year : undefined} onRolled={reveal} />
           {result ? (
             <>
               {result.correct && <Confetti />}
@@ -139,6 +157,11 @@ export default function QuizPage() {
               </p>
               <p className="small">{result.trip}</p>
               <button className="btn btn-sun" disabled={busy} onClick={() => void next(round?.photo_id)}>Volgende foto</button>
+            </>
+          ) : rolling ? (
+            <>
+              <button className="btn btn-sun" onClick={reveal}>Het was…</button>
+              <p className="small">Tik om over te slaan.</p>
             </>
           ) : (
             <>

@@ -274,7 +274,7 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .quiz { --sun: #f2c14e; --table: clamp(220px, 100dvh - 445px, 400px); border: 0; text-align: center; overflow: hidden; background: radial-gradient(circle at 50% 32%, #3f8a66, transparent 70%), linear-gradient(#24604a, #123327); }
 .quiz > * { display: block; }
 .polaroid-table { height: var(--table); margin: 0 -16px; display: grid !important; place-items: center; }
-.polaroid-stack { position: relative; animation: polaroid-drop 0.45s ease-out; }
+.polaroid-stack { position: relative; }
 /* Twee afdrukken eronder: het lijkt een stapeltje */
 .polaroid-stack::before, .polaroid-stack::after { content: ''; position: absolute; inset: 0; border-radius: 3px; background: #e9e6da; box-shadow: 0 3px 10px rgb(0 0 0 / 35%); }
 .polaroid-stack::before { rotate: 5deg; }
@@ -283,7 +283,13 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .polaroid img { display: block; max-width: min(74vw, 420px); max-height: calc(var(--table) - 95px); border-radius: 2px; background: #cfd6cf; animation: develop 1.4s ease-out; }
 .polaroid-empty { width: 230px; height: calc(var(--table) - 110px); background: linear-gradient(135deg, #b9c4bb, #8c9a90); }
 .polaroid figcaption { padding: 5px 0 9px; font: 700 1.9rem/1.2 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Dancing Script', cursive; }
-@keyframes polaroid-drop { from { transform: translateY(-40px) rotate(8deg); opacity: 0; } }
+/* De volgende komt van de stapel omhoog; de vorige vliegt weg */
+.polaroid { animation: polaroid-rise 0.4s ease-out; }
+.polaroid.is-shaking { animation: polaroid-shake 0.5s ease-in-out; }
+.polaroid.is-leaving { animation: polaroid-fly 0.38s ease-in both; }
+@keyframes polaroid-rise { from { transform: scale(0.9) rotate(4deg); opacity: 0; } }
+@keyframes polaroid-shake { 15%, 55% { transform: translateX(-9px) rotate(-2deg); } 35%, 75% { transform: translateX(9px) rotate(2deg); } }
+@keyframes polaroid-fly { to { transform: translate(115%, -30%) rotate(28deg); opacity: 0; } }
 @keyframes develop { from { filter: sepia(0.8) brightness(1.7) contrast(0.4); } }
 .stamp { position: absolute; top: 16px; right: -10px; rotate: 14deg; padding: 2px 12px; border: 3px solid; border-radius: 8px; background: #fdfcf7; font-size: 1.4rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; animation: stamp 0.25s ease-in; }
 .stamp.is-good { color: #1f7a4d; }
@@ -304,6 +310,8 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .timeline-strip { position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 calc(50% - 44px); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
 .timeline-strip::-webkit-scrollbar { display: none; }
 .timeline.is-locked .timeline-strip { pointer-events: none; }
+/* Anders trekt de browser hem tijdens het rollen steeds naar een heel jaar */
+.timeline.is-rolling .timeline-strip { scroll-snap-type: none; }
 .year { flex: 0 0 88px; scroll-snap-align: center; font: inherit; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 13px 0; border: 0; background: none; color: #d3e5db; cursor: pointer; }
 .year[aria-pressed='true'] { color: #1b2a23; font-size: 1.4rem; line-height: 1.145; font-weight: 800; }
 .year:focus-visible { outline-offset: -4px; }
