@@ -1,19 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { useFamily } from '../lib/family'
+import { count } from '../lib/format'
 import { facilityScores } from '../lib/rating'
 import type { Facility, VoteLevel } from '../lib/types'
 
-const LEVELS: { level: VoteLevel; label: string }[] = [
-  { level: 'nice', label: 'Leuk' },
-  { level: 'must', label: 'Moet' },
+const LEVELS: { level: VoteLevel; label: string; icon: string; iconOn: string }[] = [
+  { level: 'nice', label: 'Leuk', icon: '✓', iconOn: '✓' },
+  { level: 'must', label: 'Moet', icon: '♡', iconOn: '♥' },
 ]
 
 export default function WishesPage() {
-  const { me, facilities, votes, isAdmin, save } = useFamily()
+  const { facilities, votes, save } = useFamily()
   const [name, setName] = useState('')
-  const [editing, setEditing] = useState<string | null>(null) // wens die de beheerder aanpast
+  const [open, setOpen] = useState<string | null>(null) // wens waarvan je ziet wie er gestemd heeft
   const ranked = facilityScores(facilities, votes)
-  const scores = new Map(ranked.map((s) => [s.facility.id, s]))
   // Belangrijkste bovenaan, vastgezet bij het openen: anders verspringt de lijst terwijl je stemt
   const [order] = useState(() => new Map(ranked.map((s, i) => [s.facility.id, i])))
   const sorted = [...facilities].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0) // nieuw: onderaan
@@ -26,39 +26,14 @@ export default function WishesPage() {
   return (
     <>
       <h1>Wensen</h1>
-      <p className="muted">
-        Tik aan wat jij belangrijk vindt; nog een keer tikken haalt je stem weg. “Moet” telt drie keer zo zwaar als “leuk”.
+      <p className="muted small">
+        <strong>✓ Leuk</strong> om te hebben, of <strong>♥ Moet</strong> er echt zijn: die telt drie keer zo zwaar. Nog een keer tikken haalt je stem weg.
       </p>
-      <ul className="tiles">
-        {sorted.map((f) => {
-          const { must, nice } = scores.get(f.id)!
-          const mine = votes.find((v) => v.facility_id === f.id && v.profile_id === me.id)?.level
-          const total = [must && `${must}× moet`, nice && `${nice}× leuk`].filter(Boolean).join(', ')
-          if (editing === f.id) return <li key={f.id} className="tile-panel"><FacilityForm facility={f} onDone={() => setEditing(null)} /></li>
-          return (
-            <li key={f.id} className={`tile ${mine ? 'is-on' : ''}`}>
-              <strong>{f.name}</strong>
-              <span className="muted small">{total || 'Nog geen stemmen'}</span>
-              <div className="tile-end">
-                <div className="segmented" role="group" aria-label={`Jouw stem voor ${f.name}`}>
-                  {LEVELS.map(({ level, label }) => (
-                    <button
-                      key={level}
-                      type="button"
-                      aria-pressed={mine === level}
-                      // Nog een keer tikken haalt je stem weg
-                      onClick={() => void save('set_vote', { p_facility_id: f.id, p_level: mine === level ? null : level })}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {isAdmin && <button className="tile-link" aria-label={`${f.name} aanpassen`} onClick={() => setEditing(f.id)}>Aanpassen</button>}
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+      {sorted.length > 0 && (
+        <ul className="card ideas">
+          {sorted.map((f) => <WishRow key={f.id} facility={f} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} />)}
+        </ul>
+      )}
       <form className="card form" onSubmit={add}>
         <h2>Mis je iets?</h2>
         <div className="inline-form">
@@ -67,6 +42,51 @@ export default function WishesPage() {
         </div>
       </form>
     </>
+  )
+}
+
+// Eén regel per wens, net als bij Uitjes. Tik op de naam om te zien wie er gestemd heeft.
+function WishRow({ facility: f, open, onToggle }: { facility: Facility; open: boolean; onToggle: () => void }) {
+  const { me, isAdmin, profiles, votes: all, save } = useFamily()
+  const [editing, setEditing] = useState(false)
+  const votes = all.filter((v) => v.facility_id === f.id)
+  const mine = votes.find((v) => v.profile_id === me.id)?.level
+
+  if (open && editing) return <li><FacilityForm facility={f} onDone={() => setEditing(false)} /></li>
+  return (
+    <li>
+      <div className="idea-head">
+        <button className="idea-name" aria-expanded={open} onClick={onToggle}><strong>{f.name}</strong></button>
+        <div className="vote-pair" role="group" aria-label={`Jouw stem voor ${f.name}`}>
+          {LEVELS.map(({ level, label, icon, iconOn }) => {
+            const total = votes.filter((v) => v.level === level).length
+            return (
+              <button
+                key={level}
+                type="button"
+                className="heart"
+                aria-pressed={mine === level}
+                aria-label={`${label}, ${count(total, 'stem', 'stemmen')}`}
+                // Nog een keer tikken haalt je stem weg
+                onClick={() => void save('set_vote', { p_facility_id: f.id, p_level: mine === level ? null : level })}
+              >
+                {mine === level ? iconOn : icon}{total > 0 && <span>{total}</span>}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {open && (
+        <div className="idea-more">
+          {!votes.length && <p className="muted small">Nog geen stemmen</p>}
+          {[...LEVELS].reverse().map(({ level, label }) => {
+            const names = votes.filter((v) => v.level === level).map((v) => profiles.find((p) => p.id === v.profile_id)?.display_name ?? '?')
+            return names.length > 0 && <p key={level} className="muted small">{label}: {names.join(', ')}</p>
+          })}
+          {isAdmin && <div className="tile-links"><button className="tile-link" aria-label={`${f.name} aanpassen`} onClick={() => setEditing(true)}>Aanpassen</button></div>}
+        </div>
+      )}
+    </li>
   )
 }
 
