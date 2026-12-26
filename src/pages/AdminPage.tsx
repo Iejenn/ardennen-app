@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react'
+import { useFamily } from '../lib/family'
+import { rpc } from '../lib/supabase'
+import { ROLE_LABELS, type Profile, type Role } from '../lib/types'
+
+export default function AdminPage() {
+  const { profiles } = useFamily()
+  const [code, setCode] = useState('')
+
+  async function loadCode(renew: boolean) {
+    const result = await rpc('admin_invite_code', { p_renew: renew })
+    setCode(result.ok ? String(result.code) : 'Laden mislukt')
+  }
+  useEffect(() => {
+    void loadCode(false)
+  }, [])
+
+  return (
+    <>
+      <h1>Beheer</h1>
+      <section className="card">
+        <h2>Familiecode</h2>
+        <p>Stuur deze code samen met de link van de app naar je familie. Zonder code ziet een nieuw account niets.</p>
+        <p className="code">{code || '…'}</p>
+        <button className="btn btn-small" onClick={() => confirm('Nieuwe code maken? De oude werkt dan niet meer.') && void loadCode(true)}>
+          Nieuwe code
+        </button>
+      </section>
+      <section className="card">
+        <h2>Accounts</h2>
+        <p className="muted small">Heeft een partner al een gezin aangemaakt? Koppel het tweede account hier aan hetzelfde gezin.</p>
+        <ul className="rows">{profiles.map((p) => <UserRow key={p.id} user={p} />)}</ul>
+      </section>
+    </>
+  )
+}
+
+function UserRow({ user }: { user: Profile }) {
+  const { me, households, save } = useFamily()
+  const self = user.id === me.id
+  const update = (change: Partial<Profile>) => {
+    const next = { ...user, ...change }
+    void save('admin_update_user', { p_user_id: user.id, p_role: next.role, p_blocked: next.blocked, p_household_id: next.household_id })
+  }
+
+  return (
+    <li>
+      <div>
+        <strong>{user.display_name}</strong>
+        <div className="muted small">{user.username}{user.blocked && ' · geblokkeerd'}</div>
+      </div>
+      <div className="row-controls">
+        <select aria-label={`Gezin van ${user.display_name}`} value={user.household_id ?? ''} onChange={(e) => update({ household_id: e.target.value || null })}>
+          <option value="">Geen gezin</option>
+          {households.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+        </select>
+        <select aria-label={`Rol van ${user.display_name}`} value={user.role} disabled={self} onChange={(e) => update({ role: e.target.value as Role })}>
+          {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        {!self && <button className="btn btn-small btn-danger" onClick={() => update({ blocked: !user.blocked })}>{user.blocked ? 'Deblokkeren' : 'Blokkeren'}</button>}
+      </div>
+    </li>
+  )
+}

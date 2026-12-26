@@ -1,0 +1,101 @@
+-- Beveiligingstest, alleen voor een LOKALE lege Postgres (nooit in Supabase draaien).
+-- Zie README > Testen.
+\set ON_ERROR_STOP on
+CREATE FUNCTION pg_temp.act(u text) RETURNS void LANGUAGE sql AS
+  $$ SELECT set_config('request.jwt.claim.sub', u, false) $$;
+CREATE FUNCTION pg_temp.expect(label text, got jsonb, want text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF coalesce(got->>'reason', 'ok') <> want THEN RAISE EXCEPTION '% -> % (verwacht %)', label, got, want; END IF;
+END $$;
+
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+ ('00000000-0000-0000-0000-000000000001','a','{"username":"admin1","role":"beheerder"}'),
+ ('00000000-0000-0000-0000-000000000002','b','{"username":"lid_a"}'),
+ ('00000000-0000-0000-0000-000000000003','c','{"username":"lid_b"}'),
+ ('00000000-0000-0000-0000-000000000004','d','{"username":"gast1"}');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.profiles WHERE role = 'gast') = 4, 'iedereen start als gast'; END $$;
+UPDATE public.profiles SET role = 'beheerder' WHERE username = 'admin1';
+SELECT invite_code AS code FROM public.family_settings \gset
+
+SET ROLE authenticated;
+-- Gast ziet en kan niets
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.profiles) = 1, 'gast ziet alleen zichzelf';
+  ASSERT (SELECT count(*) FROM public.facilities) = 0, 'gast ziet geen faciliteiten';
+END $$;
+SELECT pg_temp.expect('foute code', public.join_family('FOUT'), 'wrong_code');
+SELECT pg_temp.expect('lege code', public.join_family(NULL), 'wrong_code');
+SELECT pg_temp.expect('gast maakt gezin', public.save_household(NULL,'X'), 'not_allowed');
+SELECT pg_temp.expect('gast voegt faciliteit toe', public.add_facility('X'), 'not_allowed');
+SELECT pg_temp.expect('gast vraagt code', public.admin_invite_code(), 'not_allowed');
+DO $$ BEGIN
+  BEGIN PERFORM * FROM public.family_settings; RAISE EXCEPTION 'code leesbaar'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE public.profiles SET role = 'beheerder'; RAISE EXCEPTION 'direct schrijven kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+-- Beheerder maakt een reis
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT public.save_trip(NULL,'Test','2027-05-01','2027-05-08')->>'id' AS trip \gset
+SELECT pg_temp.expect('zichzelf degraderen', public.admin_update_user(auth.uid(),'gast',false,NULL), 'cannot_change_self');
+
+-- Lid A
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('join', public.join_family(lower(:'code')), 'ok');
+SELECT public.save_household(NULL,'Gezin A')->>'id' AS ha \gset
+SELECT pg_temp.expect('tweede gezin', public.save_household(NULL,'Nog een'), 'already_has_household');
+SELECT public.save_person(NULL,:'ha','Persoon A',false,'shared')->>'id' AS pa \gset
+SELECT pg_temp.expect('volwassene op kinderkamer', public.save_person(NULL,:'ha','Y',false,'kids'), 'invalid_input');
+SELECT pg_temp.expect('meedoen', public.set_participation(:'trip',:'pa','yes','2027-05-03','2027-05-08'), 'ok');
+SELECT pg_temp.expect('buiten reis', public.set_participation(:'trip',:'pa','yes','2027-04-01'), 'invalid_dates');
+SELECT id AS fac FROM public.facilities WHERE name = 'Sauna' \gset
+SELECT pg_temp.expect('stem', public.set_vote(:'fac','must'), 'ok');
+SELECT pg_temp.expect('foute stem', public.set_vote(:'fac','super'), 'invalid_input');
+SELECT pg_temp.expect('nieuwe faciliteit', public.add_facility('Biljart'), 'ok');
+SELECT pg_temp.expect('dubbele faciliteit', public.add_facility('biljart'), 'already_exists');
+SELECT pg_temp.expect('javascript-link', public.save_house(NULL,:'trip','H',5,10,false,'javascript:alert(1)'), 'invalid_input');
+SELECT public.save_house(NULL,:'trip','Huis',5,10,false,'https://example.com',NULL,NULL,ARRAY[:'fac']::uuid[])->>'id' AS house \gset
+SELECT public.save_expense(NULL,:'trip','groceries','Winkel',1000,:'ha',jsonb_build_object(:'ha',1.5))->>'id' AS cost \gset
+SELECT pg_temp.expect('uitgave zonder verdeling', public.save_expense(NULL,:'trip','other','X',1000,:'ha','{}'), 'invalid_input');
+SELECT pg_temp.expect('negatief deel', public.save_expense(NULL,:'trip','other','X',1000,:'ha',jsonb_build_object(:'ha',-1)), 'invalid_input');
+SELECT pg_temp.expect('onzin-deel', public.save_expense(NULL,:'trip','other','X',1000,:'ha',jsonb_build_object(:'ha','abc')), 'invalid_input');
+SELECT pg_temp.expect('NaN-deel', public.save_expense(NULL,:'trip','other','X',1000,:'ha',jsonb_build_object(:'ha','NaN')), 'invalid_input');
+SELECT pg_temp.expect('lid kiest huis', public.choose_house(:'house',true), 'not_allowed');
+SELECT pg_temp.expect('lid verwijdert reis', public.delete_trip(:'trip'), 'not_allowed');
+
+-- Lid B mag niet aan de spullen van A komen
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000003');
+SELECT pg_temp.expect('join', public.join_family(:'code'), 'ok');
+SELECT pg_temp.expect('gezin van ander', public.save_household(:'ha','Hack'), 'not_allowed');
+SELECT pg_temp.expect('persoon van ander', public.delete_person(:'pa'), 'not_allowed');
+SELECT pg_temp.expect('aanmelding van ander', public.set_participation(:'trip',:'pa','no'), 'not_allowed');
+SELECT pg_temp.expect('huis van ander', public.save_house(:'house',:'trip','Hack',1,1), 'not_allowed');
+SELECT pg_temp.expect('huis van ander weg', public.delete_house(:'house'), 'not_allowed');
+SELECT pg_temp.expect('uitgave van ander', public.save_expense(:'cost',:'trip','other','Hack',1,:'ha',jsonb_build_object(:'ha',1)), 'not_allowed');
+SELECT pg_temp.expect('uitgave van ander weg', public.delete_expense(:'cost'), 'not_allowed');
+SELECT public.save_household(NULL,'Gezin B')->>'id' AS hb \gset
+SELECT pg_temp.expect('persoon kapen', public.save_person(:'pa',:'hb','Hack',false,'own'), 'not_found');
+
+-- Beheerder kiest, verschuift de reis en blokkeert B
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('kies huis', public.choose_house(:'house',true), 'ok');
+SELECT pg_temp.expect('nogmaals', public.choose_house(:'house',true), 'ok');
+SELECT pg_temp.expect('gezin met uitgaven weg', public.delete_household(:'ha'), 'has_expenses');
+SELECT pg_temp.expect('verschuif', public.save_trip(:'trip','Test','2027-06-01','2027-06-08'), 'ok');
+DO $$ BEGIN
+  ASSERT (SELECT arrives_on IS NULL FROM public.participation), 'oude datums gewist';
+  ASSERT (SELECT count(*) FROM public.houses WHERE chosen) = 1, 'huis gekozen';
+END $$;
+SELECT pg_temp.expect('reis weg', public.delete_trip(:'trip'), 'ok');
+SELECT pg_temp.expect('gezin nu wel weg', public.delete_household(:'ha'), 'ok');
+SELECT pg_temp.expect('blokkeer', public.admin_update_user('00000000-0000-0000-0000-000000000003','gast',true,NULL), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000003');
+SELECT pg_temp.expect('geblokkeerd terug', public.join_family(:'code'), 'not_allowed');
+
+-- Zonder account: helemaal niets
+RESET ROLE; SET ROLE anon;
+DO $$ BEGIN
+  BEGIN PERFORM * FROM public.persons; RAISE EXCEPTION 'anon leest'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM public.join_family('x'); RAISE EXCEPTION 'anon voert uit'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+\echo ALLES OK

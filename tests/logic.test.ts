@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { balances, parseCents, settle } from '../src/lib/costs.ts'
+import { facilityScores, rateHouse } from '../src/lib/rating.ts'
+import { householdNeeds, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
+
+const trip = { id: 't', name: 'T', destination: null, starts_on: '2027-03-26', ends_on: '2027-03-30', notes: null }
+const person = (id: string, household_id: string, extra = {}) =>
+  ({ id, household_id, name: id, is_child: false, sleep: 'shared' as const, needs_cot: false, ...extra })
+const joins = (person_id: string, extra = {}) =>
+  ({ trip_id: 't', person_id, status: 'yes' as const, arrives_on: null, leaves_on: null, ...extra })
+
+test('stel met baby op de kamer en twee kinderen samen: 2 kamers', () => {
+  const n = householdNeeds([
+    person('a', 'h'), person('b', 'h'),
+    person('baby', 'h', { is_child: true, needs_cot: true }),
+    person('k1', 'h', { is_child: true, sleep: 'kids' }), person('k2', 'h', { is_child: true, sleep: 'kids' }),
+  ])
+  assert.deepEqual(n, { people: 5, rooms: 2, doubleBeds: 1, singleBeds: 2, cots: 1 })
+})
+
+test('alleenstaande krijgt 1 kamer, eigen kamers tellen apart', () => {
+  assert.equal(householdNeeds([person('a', 'h')]).rooms, 1)
+  assert.equal(householdNeeds([person('a', 'h', { sleep: 'own' }), person('b', 'h', { sleep: 'own' })]).rooms, 2)
+})
+
+test('nachten kloppen rond de zomertijd', () => {
+  assert.deepEqual(tripNights(trip), ['2027-03-26', '2027-03-27', '2027-03-28', '2027-03-29'])
+})
+
+test('gezinnen die elkaar afwisselen delen een kamer; misschien telt apart', () => {
+  const persons = [person('a', 'h1'), person('b', 'h2'), person('c', 'h3')]
+  const p = [joins('a', { leaves_on: '2027-03-28' }), joins('b', { arrives_on: '2027-03-28' }), joins('c', { status: 'maybe' })]
+  assert.equal(peakNeeds(trip, persons, p, false).rooms, 1)
+  assert.equal(peakNeeds(trip, persons, p, true).rooms, 2)
+})
+
+test('huisscore: moet telt 3x, en te klein is een apart probleem', () => {
+  const f = [{ id: 's', name: 'Sauna', position: 1 }, { id: 'b', name: 'Bbq', position: 2 }]
+  const scores = facilityScores(f, [
+    { profile_id: '1', facility_id: 's', level: 'must' }, { profile_id: '1', facility_id: 'b', level: 'nice' },
+  ])
+  const house = { id: 'x', trip_id: 't', name: 'X', url: null, bedrooms: 2, sleeps: 4, pets_allowed: false, price: null, notes: null, chosen: false, added_by: null }
+  const needs = { people: 5, rooms: 3, doubleBeds: 2, singleBeds: 0, cots: 1 }
+  const r = rateHouse(house, scores, [{ house_id: 'x', facility_id: 's' }], needs, 1)
+  assert.equal(r.score, 75)
+  assert.deepEqual(r.problems, ['1 slaapkamer te weinig', 'huisdieren niet toegestaan'])
+  assert.equal(rateHouse(house, facilityScores(f, []), [], needs, 0).score, null)
+})
+
+const expense = (id: string, paid_by: string, amount_cents: number, category = 'groceries' as 'groceries' | 'repayment') =>
+  ({ id, trip_id: 't', category, description: id, amount_cents, paid_by, added_by: null })
+const share = (expense_id: string, household_id: string, shares: number) => ({ expense_id, household_id, shares })
+
+test('kosten: halve delen, saldo is samen nul en terugbetalen maakt schoon', () => {
+  const expenses = [expense('1', 'a', 10000), expense('2', 'b', 1000)]
+  const shares = [share('1', 'a', 1), share('1', 'b', 1.5), share('1', 'c', 0.5), share('2', 'a', 1), share('2', 'b', 1), share('2', 'c', 1)]
+  const list = balances(expenses, shares)
+  assert.equal(list.reduce((s, b) => s + b.balance, 0), 0)
+  // a: 110 totaal; eigen deel 33,33 + 3,33 = 36,67; betaald 100
+  assert.equal(list[0].balance, 6333)
+  const transfers = settle(list)
+  assert.equal(transfers.length, 2)
+
+  const back = transfers.map((t, i) => expense(`r${i}`, t.from, t.cents, 'repayment'))
+  const after = balances([...expenses, ...back], [...shares, ...transfers.map((t, i) => share(`r${i}`, t.to, 1))])
+  assert.ok(after.every((b) => b.balance === 0))
+  assert.equal(after.reduce((s, b) => s + b.paid, 0), 11000) // terugbetaling is geen kostenpost
+})
+
+test('bedragen lezen zoals Nederlanders ze typen', () => {
+  assert.deepEqual(['12,5', '€ 1.234,50', '12.50', '1.234', '0,29'].map(parseCents), [1250, 123450, 1250, 123400, 29])
+  assert.deepEqual(['', 'abc', '-5', '1,234'].map(parseCents), [null, null, null, null])
+})
+
+test('overnachtingen: korter blijven telt minder, misschien telt niet', () => {
+  const p = [joins('a'), joins('b', { arrives_on: '2027-03-28' }), joins('c', { status: 'maybe' })]
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => nightsOf(trip, id, p)), [4, 2, 0, 0])
+})

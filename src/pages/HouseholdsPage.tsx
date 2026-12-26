@@ -1,0 +1,188 @@
+import { useState, type FormEvent } from 'react'
+import { useFamily } from '../lib/family'
+import { count } from '../lib/format'
+import { householdNeeds } from '../lib/rooms'
+import type { Household, Person, Sleep } from '../lib/types'
+
+const SLEEP_LABELS = {
+  adult: { shared: 'Samen met partner', own: 'Eigen kamer' },
+  child: { shared: 'Bij de ouders op de kamer', kids: 'Op de kinderkamer', own: 'Eigen kamer' },
+}
+
+export default function HouseholdsPage() {
+  const { me, households, isAdmin } = useFamily()
+  const [adding, setAdding] = useState(false)
+  const own = households.filter((h) => h.id === me.household_id)
+  const others = households.filter((h) => h.id !== me.household_id)
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Gezinnen</h1>
+        {isAdmin && own.length > 0 && !adding && (
+          <button className="btn btn-primary btn-small" onClick={() => setAdding(true)}>Gezin toevoegen</button>
+        )}
+      </div>
+      {!own.length && (
+        <>
+          <p className="muted">Maak je eigen gezin aan. Een stel of iemand alleen telt ook als gezin.</p>
+          <HouseholdForm />
+        </>
+      )}
+      {adding && <HouseholdForm onDone={() => setAdding(false)} />}
+      {[...own, ...others].map((h) => <HouseholdCard key={h.id} household={h} />)}
+    </>
+  )
+}
+
+function HouseholdForm({ household, onDone }: { household?: Household; onDone?: () => void }) {
+  const { save } = useFamily()
+  const [name, setName] = useState(household?.name ?? '')
+  const [pets, setPets] = useState(household?.pets ?? 0)
+  const [notes, setNotes] = useState(household?.notes ?? '')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    const result = await save('save_household', { p_id: household?.id ?? null, p_name: name, p_pets: pets, p_notes: notes })
+    setBusy(false)
+    if (result.ok) onDone?.()
+  }
+
+  return (
+    <form className="card form" onSubmit={submit}>
+      <div className="grid-2">
+        <label>Naam van het gezin<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
+        <label>Huisdieren die meegaan<input type="number" min={0} max={10} value={pets} onChange={(e) => setPets(Number(e.target.value))} /></label>
+      </div>
+      <label>Handig om te weten<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} placeholder="bijv. vegetarisch, of liever geen trappen" /></label>
+      <div className="actions">
+        <button className="btn btn-primary" disabled={busy}>Opslaan</button>
+        {onDone && <button type="button" className="btn" onClick={onDone}>Annuleren</button>}
+      </div>
+    </form>
+  )
+}
+
+function HouseholdCard({ household }: { household: Household }) {
+  const { me, persons, isAdmin, save } = useFamily()
+  const [editing, setEditing] = useState<string | null>(null) // 'household', 'new' of een persoon-id
+  const members = persons.filter((p) => p.household_id === household.id)
+  const canEdit = isAdmin || household.id === me.household_id
+  const needs = householdNeeds(members)
+  const close = () => setEditing(null)
+
+  if (editing === 'household') return <HouseholdForm household={household} onDone={close} />
+
+  return (
+    <section className="card">
+      <div className="page-head">
+        <h2>{household.name}</h2>
+        {canEdit && <button className="btn btn-small" onClick={() => setEditing('household')}>Aanpassen</button>}
+      </div>
+      <p className="muted small">
+        {count(needs.people, 'persoon', 'personen')}, {count(needs.rooms, 'slaapkamer', 'slaapkamers')}
+        {household.pets > 0 && `, ${count(household.pets, 'huisdier', 'huisdieren')}`}
+      </p>
+      {household.notes && <p className="notes">{household.notes}</p>}
+      <ul className="rows">
+        {members.map((p) =>
+          editing === p.id ? (
+            <li key={p.id}><PersonForm householdId={household.id} person={p} onDone={close} /></li>
+          ) : (
+            <li key={p.id}>
+              <div>
+                <strong>{p.name}</strong>
+                <div className="muted small">
+                  {p.is_child ? `Kind · ${SLEEP_LABELS.child[p.sleep]}` : p.sleep === 'own' ? SLEEP_LABELS.adult.own : 'Volwassene'}
+                  {p.needs_cot && ' · kinderbedje'}
+                </div>
+              </div>
+              {canEdit && <button className="btn btn-small" aria-label={`${p.name} aanpassen`} onClick={() => setEditing(p.id)}>Aanpassen</button>}
+            </li>
+          ),
+        )}
+      </ul>
+      {editing === 'new' && <PersonForm householdId={household.id} onDone={close} />}
+      <div className="actions">
+        {canEdit && editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Persoon toevoegen</button>}
+        {isAdmin && (
+          <button
+            className="btn btn-small btn-danger"
+            onClick={() => confirm(`${household.name} met alle personen en aanmeldingen verwijderen?`) && void save('delete_household', { p_id: household.id })}
+          >
+            Gezin verwijderen
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function PersonForm({ householdId, person, onDone }: { householdId: string; person?: Person; onDone: () => void }) {
+  const { save } = useFamily()
+  const [name, setName] = useState(person?.name ?? '')
+  const [isChild, setIsChild] = useState(person?.is_child ?? false)
+  const [sleep, setSleep] = useState<Sleep>(person?.sleep ?? 'shared')
+  const [cot, setCot] = useState(person?.needs_cot ?? false)
+  const [busy, setBusy] = useState(false)
+
+  function changeKind(child: boolean) {
+    setIsChild(child)
+    // Kinderkamer en kinderbedje bestaan niet voor volwassenen
+    if (!child) {
+      setCot(false)
+      if (sleep === 'kids') setSleep('shared')
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    const result = await save('save_person', {
+      p_id: person?.id ?? null, p_household_id: householdId, p_name: name, p_is_child: isChild, p_sleep: sleep, p_needs_cot: cot,
+    })
+    setBusy(false)
+    if (result.ok) onDone()
+  }
+
+  return (
+    <form className="form subform" onSubmit={submit}>
+      <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
+      <div className="grid-2">
+        <label>
+          Leeftijd
+          <select value={isChild ? 'child' : 'adult'} onChange={(e) => changeKind(e.target.value === 'child')}>
+            <option value="adult">Volwassene</option>
+            <option value="child">Kind</option>
+          </select>
+        </label>
+        <label>
+          Slaapt
+          <select value={sleep} onChange={(e) => setSleep(e.target.value as Sleep)}>
+            {Object.entries(SLEEP_LABELS[isChild ? 'child' : 'adult']).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {isChild && (
+        <label className="check"><input type="checkbox" checked={cot} onChange={(e) => setCot(e.target.checked)} />Kinderbedje nodig</label>
+      )}
+      <div className="actions">
+        <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
+        <button type="button" className="btn btn-small" onClick={onDone}>Annuleren</button>
+        {person && (
+          <button
+            type="button"
+            className="btn btn-small btn-danger"
+            onClick={() => confirm(`${person.name} verwijderen?`) && void save('delete_person', { p_id: person.id })}
+          >
+            Verwijderen
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

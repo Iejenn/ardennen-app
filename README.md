@@ -1,1 +1,74 @@
-# ardennen-app
+# Ardennen App
+
+Familievakanties samen plannen: wie gaat mee, hoeveel kamers zijn er nodig, welk huis past het best
+en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pages voor hosting.
+
+**Link:** https://iejenn.github.io/ardennen-app/
+
+> Deze repository is openbaar. Zet er nooit namen, familiecodes, chats of bonnetjes in.
+> Alle familiegegevens staan in de database en zijn alleen zichtbaar na inloggen én de familiecode.
+
+## Eenmalig opzetten
+
+1. **Supabase:** maak een nieuw, leeg project op supabase.com.
+2. **Authentication → Sign In / Providers → Email:** zet *Confirm email* **uit** (de app gebruikt
+   gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
+3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
+   een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
+4. **GitHub → Settings → Secrets and variables → Actions → Variables:** voeg toe
+   - `VITE_SUPABASE_URL`: de project-URL
+   - `VITE_SUPABASE_ANON_KEY`: de *publishable* key (nooit de secret of service_role key)
+5. **Actions → Deploy naar GitHub Pages → Run workflow.**
+6. Registreer jezelf in de app en maak jezelf beheerder via de SQL Editor (vervang `jouwnaam`):
+   ```sql
+   UPDATE public.profiles SET role = 'beheerder' WHERE username = 'jouwnaam';
+   ```
+7. In de app staat onder **Beheer** de familiecode. Stuur die met de link naar de familie.
+
+## Hoe het werkt
+
+- **Kamers:** per persoon kies je hoe die slaapt (samen, kinderkamer of eigen kamer). De app rekent per nacht
+  uit wat er nodig is en toont de drukste nacht.
+- **Huisscore:** iedereen stemt "moet" (3 punten) of "leuk" (1 punt) op faciliteiten. De score is het deel van
+  de punten dat een huis binnenhaalt. Alleen stemmen van gezinnen die meegaan tellen; heeft daarvan nog niemand
+  gestemd, dan tellen alle stemmen. Te weinig kamers, te weinig slaapplekken of geen huisdieren staat er apart bij.
+- **Kosten:** elke uitgave wordt verdeeld in delen per gezin, ook halve. Voor het huis stelt de app 1 deel per
+  persoon per nacht voor. Onder "Afrekenen" staat wie wat aan wie betaalt.
+
+| Rol | Kan |
+|---|---|
+| Gast | Niets zien, tot de familiecode is ingevuld |
+| Familielid | Alles zien, eigen gezin invullen, stemmen, faciliteiten, huizen en uitgaven toevoegen |
+| Beheerder | + reizen, alle gezinnen, accounts, familiecode, huis kiezen |
+
+Schrijven kan alleen via database-functies die de rol controleren.
+
+## Lokaal draaien
+
+```bash
+cp .env.example .env.local   # vul URL en publishable key in
+npm install
+npm run dev
+```
+
+## Testen
+
+`npm test` test de berekeningen. De beveiliging van de database test je op een lokale, lege Postgres
+(**nooit in Supabase**):
+
+```bash
+createdb ardennen_test
+psql -d ardennen_test -f tests/local-stub.sql
+sed 's/^ROLLBACK;/COMMIT;/' supabase/001_schema.sql | psql -d ardennen_test
+psql -d ardennen_test -f tests/database.sql   # eindigt met ALLES OK
+```
+
+## Wachtwoord vergeten
+
+Er is geen e-mail, dus de beheerder zet een tijdelijk wachtwoord via de SQL Editor:
+
+```sql
+UPDATE auth.users
+SET encrypted_password = extensions.crypt('TijdelijkWachtwoord123', extensions.gen_salt('bf'))
+WHERE email = 'gebruikersnaam@users.ardennen.app';
+```

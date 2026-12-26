@@ -1,0 +1,78 @@
+// Types die 1-op-1 de databasetabellen volgen (snake_case zoals de kolommen)
+
+export type Role = 'gast' | 'familielid' | 'beheerder'
+export const ROLE_LABELS: Record<Role, string> = { gast: 'Gast', familielid: 'Familielid', beheerder: 'Beheerder' }
+
+export type Profile = {
+  id: string
+  username: string
+  display_name: string
+  role: Role
+  blocked: boolean
+  household_id: string | null
+}
+
+export type Household = { id: string; name: string; pets: number; notes: string | null }
+
+// shared = gezinskamer, kids = kinderkamer, own = eigen kamer
+export type Sleep = 'shared' | 'kids' | 'own'
+
+export type Person = {
+  id: string
+  household_id: string
+  name: string
+  is_child: boolean
+  sleep: Sleep
+  needs_cot: boolean
+}
+
+export type Facility = { id: string; name: string; position: number }
+
+export type VoteLevel = 'must' | 'nice'
+export type Vote = { profile_id: string; facility_id: string; level: VoteLevel }
+
+export type Trip = {
+  id: string
+  name: string
+  destination: string | null
+  starts_on: string // 'YYYY-MM-DD'
+  ends_on: string
+  notes: string | null
+}
+
+export type ParticipationStatus = 'yes' | 'maybe' | 'no'
+export type Participation = {
+  trip_id: string
+  person_id: string
+  status: ParticipationStatus
+  arrives_on: string | null // null = vanaf het begin
+  leaves_on: string | null // null = tot het eind
+}
+
+export type House = {
+  id: string
+  trip_id: string
+  name: string
+  url: string | null
+  bedrooms: number
+  sleeps: number
+  pets_allowed: boolean
+  price: number | null
+  notes: string | null
+  chosen: boolean
+  added_by: string | null
+}
+
+export type HouseFacility = { house_id: string; facility_id: string }
+
+export type ExpenseCategory = 'house' | 'groceries' | 'activity' | 'other' | 'repayment'
+export type Expense = {
+  id: string
+  trip_id: string
+  category: ExpenseCategory
+  description: string
+  amount_cents: number
+  paid_by: string // gezin
+  added_by: string | null
+}
+export type ExpenseShare = { expense_id: string; household_id: string; shares: number }

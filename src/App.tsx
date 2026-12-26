@@ -1,0 +1,54 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import { useAuth } from './lib/auth'
+import { FamilyProvider } from './lib/family'
+import { supabase, supabaseConfigured } from './lib/supabase'
+import AdminPage from './pages/AdminPage'
+import HouseholdsPage from './pages/HouseholdsPage'
+import JoinPage from './pages/JoinPage'
+import LoginPage from './pages/LoginPage'
+import TripPage from './pages/TripPage'
+import TripsPage from './pages/TripsPage'
+import WishesPage from './pages/WishesPage'
+
+function Message({ title, text, logout }: { title: string; text: string; logout?: boolean }) {
+  return (
+    <div className="center-screen">
+      <div className="card">
+        <h1>{title}</h1>
+        <p>{text}</p>
+        {logout && <button className="btn" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>}
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const { session, profile, loading } = useAuth()
+
+  if (!supabaseConfigured) {
+    return <Message title="Ardennen App" text="Bijna klaar! De app is nog niet aan de database gekoppeld." />
+  }
+  if (loading) return <div className="center-screen muted">Laden…</div>
+  if (!session) return <LoginPage />
+  if (profile === undefined) return <div className="center-screen muted">Laden…</div>
+  if (profile === null) return <Message title="Profiel niet gevonden" text="Controleer je internet, of vraag de beheerder." logout />
+  if (profile.blocked) return <Message title="Account geblokkeerd" text="Neem contact op met de beheerder." logout />
+  if (profile.role === 'gast') return <JoinPage />
+
+  return (
+    <Layout>
+      <FamilyProvider me={profile}>
+        <Routes>
+          <Route path="/" element={<TripsPage />} />
+          <Route path="/reis/:id" element={<TripPage />} />
+          <Route path="/wensen" element={<WishesPage />} />
+          <Route path="/gezinnen" element={<HouseholdsPage />} />
+          {/* Alleen weergave; de echte rechtencontrole zit in de database */}
+          {profile.role === 'beheerder' && <Route path="/beheer" element={<AdminPage />} />}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </FamilyProvider>
+    </Layout>
+  )
+}

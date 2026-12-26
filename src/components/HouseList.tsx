@@ -1,0 +1,149 @@
+import { useState, type FormEvent } from 'react'
+import { useFamily } from '../lib/family'
+import { count, euro } from '../lib/format'
+import { facilityScores, rateHouse } from '../lib/rating'
+import { peakNeeds, type Needs } from '../lib/rooms'
+import type { House, Trip } from '../lib/types'
+
+type Props = { trip: Trip; needs: Needs; pets: number; householdIds: Set<string> }
+
+export default function HouseList({ trip, needs, pets, householdIds }: Props) {
+  const { me, isAdmin, profiles, facilities, votes, houses, houseFacilities, persons, participation, save } = useFamily()
+  const [editing, setEditing] = useState<string | null>(null) // 'new' of een huis-id
+  const close = () => setEditing(null)
+
+  // De prijs per persoon hangt af van wie er echt meegaat, dus tonen we beide uitersten
+  const certain = peakNeeds(trip, persons, participation, false).people
+  const possible = peakNeeds(trip, persons, participation, true).people
+  function perPerson(price: number): string {
+    if (!possible) return ''
+    if (!certain || certain === possible) return `${euro(price / possible)} p.p. met ${possible} personen`
+    return `${euro(price / certain)} p.p. met de ${certain} die zeker gaan, ${euro(price / possible)} als alle ${possible} meegaan`
+  }
+
+  // Alleen stemmen van gezinnen die meegaan. Heeft nog niemand daarvan gestemd, dan telt iedereen.
+  const joiningIds = new Set(profiles.filter((p) => p.household_id && householdIds.has(p.household_id)).map((p) => p.id))
+  const joiningVotes = votes.filter((v) => joiningIds.has(v.profile_id))
+  const scores = facilityScores(facilities, joiningVotes.length ? joiningVotes : votes)
+
+  // Gekozen huis bovenaan, dan huizen die passen, dan op score
+  const rated = houses
+    .filter((h) => h.trip_id === trip.id)
+    .map((house) => ({ house, ...rateHouse(house, scores, houseFacilities, needs, pets) }))
+    .sort((a, b) =>
+      Number(b.house.chosen) - Number(a.house.chosen) ||
+      Number(a.problems.length > 0) - Number(b.problems.length > 0) ||
+      (b.score ?? 0) - (a.score ?? 0))
+
+  return (
+    <section>
+      <div className="page-head">
+        <h2>Huizen</h2>
+        {editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Huis toevoegen</button>}
+      </div>
+      {editing === 'new' && <HouseForm trip={trip} onDone={close} />}
+      {!rated.length && editing !== 'new' && (
+        <p className="card muted">Nog geen huizen. Voeg er een toe en zie meteen hoe goed het bij de wensen past.</p>
+      )}
+      {rated.map(({ house, score, problems, missingMusts }) =>
+        editing === house.id ? (
+          <HouseForm key={house.id} trip={trip} house={house} onDone={close} />
+        ) : (
+          <article key={house.id} className={`card house ${house.chosen ? 'is-chosen' : ''}`}>
+            <div className="page-head">
+              <div>
+                <h3>{house.name} {house.chosen && <span className="badge badge-good">Gekozen</span>}</h3>
+                <p className="muted small">
+                  {count(house.bedrooms, 'slaapkamer', 'slaapkamers')}, {count(house.sleeps, 'slaapplek', 'slaapplekken')}
+                  {house.price !== null && ` · ${euro(house.price)}`}
+                </p>
+              </div>
+              <div className="score" title="Hoe goed dit huis bij de stemmen past">
+                {score === null ? <span className="muted small">Nog geen stemmen</span> : <><strong>{score}%</strong><span className="small">match</span></>}
+              </div>
+            </div>
+            {score !== null && <div className="bar" aria-hidden="true"><span style={{ width: `${score}%` }} /></div>}
+            {house.price !== null && possible > 0 && <p className="small">{perPerson(house.price)}</p>}
+            {problems.length > 0 && <p className="error">Past niet: {problems.join(', ')}.</p>}
+            {missingMusts.length > 0 && <p className="small">Mist (iemand vindt dit een must): {missingMusts.join(', ')}.</p>}
+            {house.notes && <p className="notes">{house.notes}</p>}
+            <div className="actions">
+              {house.url && <a className="btn btn-small" href={house.url} target="_blank" rel="noopener noreferrer">Bekijk huis</a>}
+              {isAdmin && (
+                <button className="btn btn-small" onClick={() => void save('choose_house', { p_id: house.id, p_chosen: !house.chosen })}>
+                  {house.chosen ? 'Keuze intrekken' : 'Kiezen'}
+                </button>
+              )}
+              {(isAdmin || house.added_by === me.id) && <button className="btn btn-small" onClick={() => setEditing(house.id)}>Aanpassen</button>}
+            </div>
+          </article>
+        ),
+      )}
+    </section>
+  )
+}
+
+function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone: () => void }) {
+  const { facilities, houseFacilities, save } = useFamily()
+  const [name, setName] = useState(house?.name ?? '')
+  const [url, setUrl] = useState(house?.url ?? '')
+  const [bedrooms, setBedrooms] = useState(String(house?.bedrooms ?? ''))
+  const [sleeps, setSleeps] = useState(String(house?.sleeps ?? ''))
+  const [price, setPrice] = useState(String(house?.price ?? ''))
+  const [petsAllowed, setPetsAllowed] = useState(house?.pets_allowed ?? false)
+  const [notes, setNotes] = useState(house?.notes ?? '')
+  const [selected, setSelected] = useState(
+    () => new Set(houseFacilities.filter((x) => x.house_id === house?.id).map((x) => x.facility_id)),
+  )
+  const [busy, setBusy] = useState(false)
+
+  function toggle(id: string) {
+    const next = new Set(selected)
+    if (!next.delete(id)) next.add(id)
+    setSelected(next)
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    const result = await save('save_house', {
+      p_id: house?.id ?? null, p_trip_id: trip.id, p_name: name, p_bedrooms: Number(bedrooms), p_sleeps: Number(sleeps),
+      p_pets_allowed: petsAllowed, p_url: url, p_price: price === '' ? null : Number(price), p_notes: notes,
+      p_facility_ids: [...selected],
+    })
+    setBusy(false)
+    if (result.ok) onDone()
+  }
+
+  return (
+    <form className="card form" onSubmit={submit}>
+      <h3>{house ? 'Huis aanpassen' : 'Huis toevoegen'}</h3>
+      <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
+      <label>Link naar het huis<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
+      <div className="grid-3">
+        <label>Slaapkamers<input type="number" min={1} max={50} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} required /></label>
+        <label>Slaapplekken<input type="number" min={1} max={100} value={sleeps} onChange={(e) => setSleeps(e.target.value)} required /></label>
+        <label>Totaalprijs (€)<input type="number" min={0} max={100000} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+      </div>
+      <fieldset>
+        <legend>Wat heeft dit huis?</legend>
+        <div className="check-grid">
+          {facilities.map((f) => (
+            <label key={f.id} className="check"><input type="checkbox" checked={selected.has(f.id)} onChange={() => toggle(f.id)} />{f.name}</label>
+          ))}
+          <label className="check"><input type="checkbox" checked={petsAllowed} onChange={(e) => setPetsAllowed(e.target.checked)} />Huisdieren toegestaan</label>
+        </div>
+      </fieldset>
+      <label>Opmerkingen<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} /></label>
+      <div className="actions">
+        <button className="btn btn-primary" disabled={busy}>Opslaan</button>
+        <button type="button" className="btn" onClick={onDone}>Annuleren</button>
+        {house && (
+          <button type="button" className="btn btn-danger" onClick={() => confirm(`${house.name} verwijderen?`) && void save('delete_house', { p_id: house.id })}>
+            Verwijderen
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

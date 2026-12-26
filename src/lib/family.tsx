@@ -1,0 +1,104 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useAuth } from './auth'
+import { reasonText, rpc, supabase, type RpcResult } from './supabase'
+import type { Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Profile, Trip, Vote } from './types'
+
+// Alle familiegegevens in één keer. Het gaat om een paar honderd rijen, dus alles
+// opnieuw laden na een wijziging is eenvoudiger dan alles apart bijhouden.
+type Data = {
+  profiles: Profile[]
+  households: Household[]
+  persons: Person[]
+  facilities: Facility[]
+  votes: Vote[]
+  trips: Trip[]
+  participation: Participation[]
+  houses: House[]
+  houseFacilities: HouseFacility[]
+  expenses: Expense[]
+  expenseShares: ExpenseShare[]
+}
+
+type FamilyState = Data & {
+  me: Profile
+  isAdmin: boolean
+  // Voert een RPC uit en laadt daarna opnieuw; toont zelf de foutmelding
+  save: (name: string, args?: Record<string, unknown>) => Promise<RpcResult>
+}
+
+const FamilyContext = createContext<FamilyState | null>(null)
+
+async function fetchAll(): Promise<Data | null> {
+  const results = await Promise.all([
+    supabase.from('profiles').select('*').order('display_name'),
+    supabase.from('households').select('*').order('name'),
+    supabase.from('persons').select('*').order('is_child').order('created_at'),
+    supabase.from('facilities').select('*').order('position').order('name'),
+    supabase.from('votes').select('*'),
+    supabase.from('trips').select('*').order('starts_on'),
+    supabase.from('participation').select('*'),
+    supabase.from('houses').select('*').order('created_at'),
+    supabase.from('house_facilities').select('*'),
+    supabase.from('expenses').select('*').order('created_at'),
+    supabase.from('expense_shares').select('*'),
+  ])
+  if (results.some((r) => r.error)) return null
+  const [profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares] =
+    results.map((r) => r.data) as unknown[]
+  return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares } as Data
+}
+
+export function FamilyProvider({ me, children }: { me: Profile; children: ReactNode }) {
+  const { refreshProfile } = useAuth()
+  const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    const next = await fetchAll()
+    if (next) setData(next)
+    else setError('Laden mislukt. Controleer je internetverbinding.')
+  }, [])
+
+  useEffect(() => {
+    void reload()
+    // Terug in de app: laat zien wat anderen intussen hebben ingevuld
+    const onVisible = () => document.visibilityState === 'visible' && void reload()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [reload])
+
+  const save = useCallback(
+    async (name: string, args: Record<string, unknown> = {}) => {
+      setError(null)
+      const result = await rpc(name, args)
+      if (!result.ok) setError(reasonText(result.reason))
+      await Promise.all([reload(), refreshProfile()])
+      return result
+    },
+    [reload, refreshProfile],
+  )
+
+  return (
+    <>
+      {error && (
+        <div className="toast" role="alert">
+          {error}
+          <button className="btn btn-small" onClick={() => { setError(null); void reload() }}>Oké</button>
+        </div>
+      )}
+      {data ? (
+        <FamilyContext.Provider value={{ ...data, me, isAdmin: me.role === 'beheerder', save }}>
+          {children}
+        </FamilyContext.Provider>
+      ) : (
+        <p className="muted">Laden…</p>
+      )}
+    </>
+  )
+}
+
+export function useFamily(): FamilyState {
+  const ctx = useContext(FamilyContext)
+  if (!ctx) throw new Error('useFamily moet binnen <FamilyProvider> gebruikt worden')
+  return ctx
+}

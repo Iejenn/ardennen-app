@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import CostList from '../components/CostList'
+import HouseList from '../components/HouseList'
+import Segmented from '../components/Segmented'
+import TripForm from '../components/TripForm'
+import { useFamily } from '../lib/family'
+import { count, formatDay, formatRange } from '../lib/format'
+import { peakNeeds } from '../lib/rooms'
+import type { ParticipationStatus, Person, Trip } from '../lib/types'
+
+type Tab = 'people' | 'houses' | 'costs'
+
+const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', maybe: 'Misschien', no: 'Gaat niet mee' }
+
+export default function TripPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { trips, households, persons, participation, me, isAdmin, save } = useFamily()
+  const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState<Tab>('people')
+  const [includeMaybe, setIncludeMaybe] = useState(true)
+  const trip = trips.find((t) => t.id === id)
+
+  if (!trip) return <p className="card">Deze reis bestaat niet (meer). <Link to="/">Naar alle reizen</Link></p>
+
+  const joining = new Set(
+    participation
+      .filter((p) => p.trip_id === trip.id && (p.status === 'yes' || (includeMaybe && p.status === 'maybe')))
+      .map((p) => p.person_id),
+  )
+  const joiningHouseholds = households.filter((h) => persons.some((p) => p.household_id === h.id && joining.has(p.id)))
+  const needs = peakNeeds(trip, persons, participation, includeMaybe)
+  const pets = joiningHouseholds.reduce((sum, h) => sum + h.pets, 0)
+  const sorted = [...households].sort((a, b) => Number(b.id === me.household_id) - Number(a.id === me.household_id))
+
+  return (
+    <>
+      <Link to="/" className="back">← Alle reizen</Link>
+      {editing ? (
+        <TripForm trip={trip} onDone={() => setEditing(false)} />
+      ) : (
+        <div className="trip-head">
+          <h1>{trip.name}</h1>
+          <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
+          {trip.notes && <p className="notes">{trip.notes}</p>}
+          {isAdmin && (
+            <div className="actions">
+              <button className="btn btn-small" onClick={() => setEditing(true)}>Aanpassen</button>
+              <button
+                className="btn btn-small btn-danger"
+                onClick={async () => {
+                  if (confirm(`"${trip.name}" met alle aanmeldingen en huizen verwijderen?`) && (await save('delete_trip', { p_id: trip.id })).ok) navigate('/')
+                }}
+              >
+                Verwijderen
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <Segmented<Tab>
+        label="Onderdeel van de reis"
+        value={tab}
+        options={[{ value: 'people', label: 'Wie' }, { value: 'houses', label: 'Huizen' }, { value: 'costs', label: 'Kosten' }]}
+        onChange={setTab}
+      />
+
+      {tab === 'people' && (
+        <>
+      <section className="card">
+        <h2>Dit hebben we nodig</h2>
+        <dl className="stats">
+          <div><dt>Personen</dt><dd>{needs.people}</dd></div>
+          <div><dt>Slaapkamers</dt><dd>{needs.rooms}</dd></div>
+          <div><dt>2-persoons bedden</dt><dd>{needs.doubleBeds}</dd></div>
+          <div><dt>1-persoons bedden</dt><dd>{needs.singleBeds}</dd></div>
+          <div><dt>Kinderbedjes</dt><dd>{needs.cots}</dd></div>
+          <div><dt>Huisdieren</dt><dd>{pets}</dd></div>
+        </dl>
+        <label className="check">
+          <input type="checkbox" checked={includeMaybe} onChange={(e) => setIncludeMaybe(e.target.checked)} />
+          “Misschien” meetellen
+        </label>
+        <p className="muted small">Berekend voor de drukste nacht.</p>
+      </section>
+      <h2>Wie gaat er mee?</h2>
+      {!persons.length && <p className="card">Er zijn nog geen personen. <Link to="/gezinnen">Vul je gezin in</Link>.</p>}
+      {sorted.map((h) => {
+        const members = persons.filter((p) => p.household_id === h.id)
+        if (!members.length) return null
+        const needed = peakNeeds(trip, members, participation, includeMaybe).rooms
+        return (
+          <section className="card" key={h.id}>
+            <div className="page-head">
+              <h3>{h.name}</h3>
+              {needed > 0 && <span className="badge">{count(needed, 'kamer', 'kamers')}</span>}
+            </div>
+            <ul className="rows">
+              {members.map((p) => <PersonRow key={p.id} trip={trip} person={p} canEdit={isAdmin || h.id === me.household_id} />)}
+            </ul>
+          </section>
+        )
+      })}
+        </>
+      )}
+      {tab === 'houses' && <HouseList trip={trip} needs={needs} pets={pets} householdIds={new Set(joiningHouseholds.map((h) => h.id))} />}
+      {tab === 'costs' && <CostList trip={trip} />}
+    </>
+  )
+}
+
+function PersonRow({ trip, person, canEdit }: { trip: Trip; person: Person; canEdit: boolean }) {
+  const { participation, save } = useFamily()
+  const current = participation.find((p) => p.trip_id === trip.id && p.person_id === person.id)
+  const arrives = current?.arrives_on ?? trip.starts_on
+  const leaves = current?.leaves_on ?? trip.ends_on
+  const joins = current && current.status !== 'no'
+  const partly = arrives !== trip.starts_on || leaves !== trip.ends_on
+
+  const update = (status: ParticipationStatus, from = arrives, to = leaves) =>
+    void save('set_participation', { p_trip_id: trip.id, p_person_id: person.id, p_status: status, p_arrives_on: from, p_leaves_on: to })
+
+  return (
+    <li>
+      <div>
+        <strong>{person.name}</strong>
+        {(!canEdit || !current || (joins && partly)) && (
+          <div className="muted small">
+            {current ? STATUS_LABELS[current.status] : 'Nog niets ingevuld'}
+            {joins && partly && `, ${formatDay(arrives)} t/m ${formatDay(leaves)}`}
+          </div>
+        )}
+      </div>
+      {canEdit && (
+        <div className="row-controls">
+          <Segmented<ParticipationStatus | null>
+            label={`Gaat ${person.name} mee?`}
+            value={current?.status ?? null}
+            options={[{ value: 'yes', label: 'Ja' }, { value: 'maybe', label: 'Misschien' }, { value: 'no', label: 'Nee' }]}
+            onChange={(s) => s && update(s)}
+          />
+          {joins && (
+            <details>
+              <summary>Niet de hele reis?</summary>
+              <div className="grid-2">
+                <label>Aankomst<DayPick value={arrives} label={`Aankomst ${person.name}`} from={trip.starts_on} to={addDays(leaves, -1)} onPick={(d) => update(current.status, d, leaves)} /></label>
+                <label>Vertrek<DayPick value={leaves} label={`Vertrek ${person.name}`} from={addDays(arrives, 1)} to={trip.ends_on} onPick={(d) => update(current.status, arrives, d)} /></label>
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10)
+
+// Keuzelijst in plaats van een datumveld: zo kun je alleen dagen binnen de reis kiezen
+function DayPick({ value, label, from, to, onPick }: { value: string; label: string; from: string; to: string; onPick: (d: string) => void }) {
+  const days: string[] = []
+  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d)
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
+      {days.map((d) => <option key={d} value={d}>{formatDay(d)}</option>)}
+    </select>
+  )
+}
