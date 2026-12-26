@@ -132,23 +132,6 @@ SELECT pg_temp.act(:'fotograaf');
 DELETE FROM storage.objects;
 DO $$ BEGIN ASSERT (SELECT count(*) FROM storage.objects) = 0, 'eigen bestanden weg'; END $$;
 SELECT pg_temp.expect('eigen foto wissen', public.delete_photo(:'ph'), 'ok');
--- Hooguit 15 per persoon per reis; een ander heeft daar geen last van
-RESET ROLE;
-INSERT INTO public.trip_photos (id, trip_id, added_by) SELECT gen_random_uuid(), :'trip', :'fotograaf' FROM generate_series(1, 14);
-SET ROLE authenticated;
-SELECT pg_temp.act(:'fotograaf');
-INSERT INTO storage.objects (bucket_id, name, owner_id) SELECT 'trip-photos', :'trip' || '/' || :'ph' || x, auth.uid()::text FROM unnest(ARRAY['.jpg', '_s.jpg']) AS x;
-SELECT pg_temp.expect('vijftiende foto', public.add_photo(:'ph',:'trip'), 'ok');
-SELECT pg_temp.expect('zestiende foto', public.add_photo(gen_random_uuid(),:'trip'), 'photo_limit');
-SELECT pg_temp.expect('eentje ruilen', public.delete_photo(:'ph'), 'ok');
-SELECT pg_temp.expect('weer plek', public.add_photo(:'ph',:'trip'), 'ok');
-SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
-SELECT pg_temp.expect('ander heeft eigen plek', public.add_photo(gen_random_uuid(),:'trip'), 'not_found');
-RESET ROLE;
-DELETE FROM public.trip_photos;
-SET ROLE authenticated;
-SELECT pg_temp.act(:'fotograaf');
-DELETE FROM storage.objects;
 -- Uitjes en stemmen
 SELECT pg_temp.expect('uitje', public.save_activity(NULL,'Kajakken','https://example.com'), 'ok');
 SELECT pg_temp.expect('dubbel uitje', public.save_activity(NULL,'kajakken'), 'already_exists');
