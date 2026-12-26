@@ -1,4 +1,6 @@
 // Weer van Open-Meteo: gratis, zonder sleutel. Zelfde bron als de huishouden-app.
+import { findPlace, getJson } from './places.ts'
+
 export type DayForecast = { code: number; max: number; min: number; rain: number }
 export type Forecast = { place: string; days: Record<string, DayForecast> }
 
@@ -25,25 +27,6 @@ export function weatherPlace(houseUrl: string | null | undefined, destination: s
 }
 
 const DEFAULT = { latitude: 50.18, longitude: 5.58, name: 'La Roche-en-Ardenne' }
-type Place = typeof DEFAULT & { country_code?: string }
-
-async function getJson(url: string) {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`weer ${res.status}`)
-  return res.json()
-}
-
-async function findPlace(name: string): Promise<Place> {
-  if (!name) return DEFAULT
-  const data = await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=nl&format=json`)
-  const found = (data.results ?? []) as Place[]
-  // Veel plaatsnamen bestaan vaker; België en de buren gaan voor
-  for (const country of ['BE', 'LU', 'FR', 'DE', 'NL']) {
-    const match = found.find((p) => p.country_code === country)
-    if (match) return match
-  }
-  return found[0] ?? DEFAULT
-}
 
 const CACHE_MS = 30 * 60_000 // vaker dan elk half uur vragen heeft geen zin
 
@@ -55,7 +38,7 @@ export async function fetchForecast(name: string): Promise<Forecast> {
   } catch {
     // geen opslag: gewoon ophalen
   }
-  const place = await findPlace(name)
+  const place = (name ? await findPlace(name) : null) ?? DEFAULT
   const { daily } = await getJson(
     `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +

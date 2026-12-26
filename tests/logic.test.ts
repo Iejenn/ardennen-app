@@ -1,5 +1,6 @@
 import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
+import { groupSpots, mapItems } from '../src/lib/mapSpots.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
@@ -159,4 +160,21 @@ test('plaats voor het weer: huis, dan bestemming, dan het midden van de Ardennen
   assert.equal(weatherPlace('https://voorbeeld.nl/x', 'Durbuy'), 'Durbuy')
   assert.equal(weatherPlace(null, 'Belgische Ardennen'), '')
   assert.equal(weatherPlace(null, null), '')
+})
+
+test('kaart: huizen in dezelfde plaats delen een speld, onbekende plaatsen vallen weg', () => {
+  const t = (id: string, year: number, destination: string | null = null) => ({ ...trip, id, name: id, destination, starts_on: `${year}-03-01`, ends_on: `${year}-03-05` })
+  const h = (id: string, trip_id: string, chosen: boolean, place?: string) => ({
+    id, trip_id, name: id, chosen, url: place ? `https://www.ardennes-etape.nl/vakantiehuizen-ardennen/${place}/Villa-1/` : null,
+    bedrooms: 1, sleeps: 2, pets_allowed: false, price: null, notes: null, added_by: null,
+  })
+  const items = mapItems(
+    [t('oud', 2022, 'Durbuy'), t('vorig', 2025), t('straks', 2027), t('open', 2028), t('vaag', 2020, 'Ardennen')],
+    [h('a', 'vorig', true, 'Manhay'), h('b', 'vorig', false, 'Durbuy'), h('c', 'straks', true, 'Manhay'), h('d', 'open', false, 'Spa')],
+    '2026-12-26',
+  )
+  const at = (latitude: number) => ({ latitude, longitude: 5, name: 'x' })
+  const spots = groupSpots(items, new Map([['Manhay', at(1)], ['Durbuy', at(2)], ['Spa', at(3)]]))
+  assert.deepEqual(spots.map((s) => [s.place.latitude, s.kind, s.year, s.items.length]).sort(), [[1, 'next', '2027', 2], [2, 'been', '2022', 2], [3, 'option', '2028', 1]])
+  assert.equal(items.filter((i) => !i.placeName).length, 1) // 'Ardennen' is geen plaats
 })

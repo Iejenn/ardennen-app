@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import TripForm from '../components/TripForm'
+import TripMap from '../components/TripMap'
 import TripMemory from '../components/TripMemory'
 import { useFamily } from '../lib/family'
 import { count, countdown, daysBetween, formatRange, replyTime, today } from '../lib/format'
@@ -28,6 +29,7 @@ export default function TripsPage() {
         <p className="card muted">Er staat nog geen reis gepland.{!isAdmin && ' De beheerder kan er een toevoegen.'}</p>
       )}
       {upcoming.map((t) => <TripCard key={t.id} trip={t} />)}
+      <TripMap />
       {past.length > 0 && <h2>Geweest</h2>}
       {past.map((t) => <TripCard key={t.id} trip={t} />)}
     </>
