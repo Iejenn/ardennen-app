@@ -33,6 +33,7 @@ type Data = {
 type FamilyState = Data & {
   me: Profile
   isAdmin: boolean
+  canApprove: boolean // mag uitgaven goedkeuren: penningmeester, en de beheerder als reserve
   reload: () => Promise<void>
   // Voert een RPC uit en laadt daarna opnieuw; toont zelf de foutmelding
   save: (name: string, args?: Record<string, unknown>) => Promise<RpcResult>
@@ -123,7 +124,7 @@ export function FamilyProvider({ me, children }: { me: Profile; children: ReactN
         </div>
       )}
       {data ? (
-        <FamilyContext.Provider value={{ ...data, me, isAdmin: me.role === 'beheerder', reload, save }}>
+        <FamilyContext.Provider value={{ ...data, me, isAdmin: me.role === 'beheerder', canApprove: me.role === 'beheerder' || me.role === 'penningmeester', reload, save }}>
           {children}
         </FamilyContext.Provider>
       ) : (

@@ -1,13 +1,13 @@
 import { shopRows, splitItems, suggestions } from '../src/lib/lists.ts'
 import { isFormer, tripHouseholds, tripPersons, familyBranches, withDescendants } from '../src/lib/members.ts'
 import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
-import type { Household, Participation, Person, Plan, Trip } from '../src/lib/types.ts'
+import type { Expense, Household, Participation, Person, Plan, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
 import { groupSpots, mapItems } from '../src/lib/mapSpots.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { balances, parseCents, settle } from '../src/lib/costs.ts'
+import { balances, isApproved, parseCents, settle } from '../src/lib/costs.ts'
 import { isBotCheck, parseHouse, parsePage } from '../src/lib/houseImport.ts'
 import { pickOther } from '../src/lib/pick.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
@@ -242,4 +242,8 @@ test('lijsten: splitsen, samenvoegen en snelknoppen', () => {
   const all = [item('1', 'Brood'), item('2', 'brood', null, 'a'), item('3', 'Melk', null, 'a'), item('4', 'Kaas', null, 'a'), item('5', 'kaas', null, 'b'), item('6', 'Box', null, 'a', 'pack')]
   assert.deepEqual(suggestions(all, 't', 'shop', ''), ['Kaas', 'Melk'])
   assert.deepEqual(suggestions(all, 't', 'shop', 'me'), ['Melk'])
+})
+
+test('alleen goedgekeurde uitgaven tellen; zonder status (oude database) alles', () => {
+  assert.deepEqual([undefined, 'approved', 'pending', 'rejected'].map((status) => isApproved({ status } as Pick<Expense, 'status'>)), [true, true, false, false])
 })

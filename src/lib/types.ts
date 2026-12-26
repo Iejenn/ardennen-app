@@ -1,7 +1,7 @@
 // Types die 1-op-1 de databasetabellen volgen (snake_case zoals de kolommen)
 
-export type Role = 'gast' | 'familielid' | 'beheerder'
-export const ROLE_LABELS: Record<Role, string> = { gast: 'Gast', familielid: 'Familielid', beheerder: 'Beheerder' }
+export type Role = 'gast' | 'familielid' | 'penningmeester' | 'beheerder'
+export const ROLE_LABELS: Record<Role, string> = { gast: 'Gast', familielid: 'Familielid', penningmeester: 'Penningmeester', beheerder: 'Beheerder' }
 
 export type Profile = {
   id: string
@@ -86,6 +86,11 @@ export type Expense = {
   amount_cents: number
   paid_by: string // gezin
   added_by: string | null
+  // Ontbreekt zolang 014 niet gedraaid is; dan telt alles mee
+  status?: 'pending' | 'approved' | 'rejected'
+  review_note?: string | null // waarom afgewezen
+  reviewed_by?: string | null
+  changed_at?: string
 }
 export type ExpenseShare = { expense_id: string; household_id: string; shares: number }
 

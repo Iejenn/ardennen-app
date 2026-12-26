@@ -361,6 +361,51 @@ DO $$ BEGIN
   BEGIN INSERT INTO public.trip_items (trip_id, list, name) SELECT id, 'pack', 'x' FROM public.trips LIMIT 1; RAISE EXCEPTION 'direct schrijven kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN UPDATE public.houses SET wifi_password = 'x'; RAISE EXCEPTION 'direct aanpassen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
+-- Penningmeester: 1 = beheerder, 2 = lid A, 4 = wordt penningmeester
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT :'hc' AS h2 \gset
+SELECT public.save_expense(NULL,:'trip','groceries','Bonnetje',1000,:'h2',jsonb_build_object(:'h2',1))->>'id' AS bon \gset
+SELECT changed_at AS gezien FROM public.expenses WHERE id = :'bon' \gset
+SELECT pg_temp.expect('lid keurt goed', public.review_expense(:'bon',true,:'gezien'), 'not_allowed');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT household_id AS h4 FROM public.profiles WHERE username = 'gast1' \gset
+SELECT pg_temp.expect('rol geven', public.admin_update_user('00000000-0000-0000-0000-000000000004','penningmeester',false,:'h4'), 'ok');
+SELECT pg_temp.expect('onzinrol', public.admin_update_user('00000000-0000-0000-0000-000000000004','baas',false,:'h4'), 'invalid_input');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('eigen gezin blijft aanpasbaar', public.save_household(:'h4',(SELECT name FROM public.households WHERE id = :'h4')), 'ok');
+SELECT pg_temp.expect('ander gezin niet', public.save_household(:'h2','Hack'), 'not_allowed');
+SELECT pg_temp.expect('geen beheerder', public.admin_invite_code(), 'not_allowed');
+SELECT pg_temp.expect('andermans bon aanpassen', public.save_expense(:'bon',:'trip','groceries','Hack',1,:'h2',jsonb_build_object(:'h2',1)), 'not_allowed');
+SELECT pg_temp.expect('afwijzen', public.review_expense(:'bon',false,:'gezien',' Bon ontbreekt '), 'ok');
+DO $$ BEGIN ASSERT (SELECT status = 'rejected' AND review_note = 'Bon ontbreekt' FROM public.expenses WHERE description = 'Bonnetje'), 'afgewezen met reden'; END $$;
+SELECT pg_temp.expect('te lange reden', public.review_expense(:'bon',false,:'gezien',repeat('x',201)), 'invalid_input');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('aanpassen na afwijzing', public.save_expense(:'bon',:'trip','groceries','Bonnetje',9900,:'h2',jsonb_build_object(:'h2',1)), 'ok');
+DO $$ BEGIN ASSERT (SELECT status = 'pending' AND review_note IS NULL FROM public.expenses WHERE description = 'Bonnetje'), 'weer in de wachtrij'; END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('oud scherm goedkeuren', public.review_expense(:'bon',true,:'gezien'), 'changed');
+SELECT pg_temp.expect('zonder tijdstip', public.review_expense(:'bon',true,NULL), 'changed');
+SELECT changed_at AS gezien FROM public.expenses WHERE id = :'bon' \gset
+SELECT pg_temp.expect('goedkeuren', public.review_expense(:'bon',true,:'gezien'), 'ok');
+SELECT pg_temp.expect('eigen uitgave', public.save_expense(NULL,:'trip','other','Van de kas',500,:'h4',jsonb_build_object(:'h4',1)), 'ok');
+DO $$ BEGIN ASSERT (SELECT status FROM public.expenses WHERE description = 'Van de kas') = 'approved', 'eigen uitgave telt meteen'; END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('goedgekeurde bon wissen', public.delete_expense(:'bon'), 'already_approved');
+SELECT pg_temp.expect('goedgekeurde bon ophogen', public.save_expense(:'bon',:'trip','groceries','Bonnetje',99000,:'h2',jsonb_build_object(:'h2',1)), 'ok');
+DO $$ BEGIN
+  ASSERT (SELECT status FROM public.expenses WHERE description = 'Bonnetje') = 'pending', 'ophogen moet opnieuw goedgekeurd';
+  BEGIN UPDATE public.expenses SET status = 'approved'; RAISE EXCEPTION 'direct goedkeuren kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('beheerder verbetert wachtende bon', public.save_expense(:'bon',:'trip','groceries','Bonnetje',1000,:'h2',jsonb_build_object(:'h2',1)), 'ok');
+DO $$ BEGIN ASSERT (SELECT status FROM public.expenses WHERE description = 'Bonnetje') = 'pending', 'verbeteren is niet goedkeuren'; END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('wachtende bon intrekken', public.delete_expense(:'bon'), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('rol terug', public.admin_update_user('00000000-0000-0000-0000-000000000004','familielid',false,:'h4'), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('keurt niet meer goed', public.review_expense(:'bon',true,now()), 'not_allowed');
+
 -- Een nieuw account zonder familiecode ziet en kan niets
 RESET ROLE;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000009','z','{"username":"vreemde"}');

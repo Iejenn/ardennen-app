@@ -1,5 +1,8 @@
 import type { Expense, ExpenseShare } from './types'
 
+// Alleen goedgekeurde uitgaven tellen mee. Geen status = van voor de penningmeester, dus goed.
+export const isApproved = (e: Pick<Expense, 'status'>) => !e.status || e.status === 'approved'
+
 export type Balance = {
   householdId: string
   share: number // eigen deel van de kosten, in centen

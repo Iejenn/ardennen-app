@@ -468,6 +468,7 @@ button.chip:is(.is-yes, .is-maybe)[aria-expanded='true'] { box-shadow: 0 0 0 2px
 .recap-winner > p:first-child { font-size: 2.6rem; line-height: 1; }
 
 /* ---------- kosten ---------- */
+.review { flex-basis: 100%; }
 .share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 8px 0; align-items: end; }
 .amount { font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }

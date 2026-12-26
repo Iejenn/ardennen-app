@@ -28,6 +28,7 @@ export default function TripPage() {
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<Tab>(() => {
     if (location.hash === '#agenda' && plans) return 'agenda'
+    if (location.hash === '#kosten') return 'costs'
     if (location.hash === '#fotos' && photos) return 'photos'
     return 'people'
   })

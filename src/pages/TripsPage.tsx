@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import TripForm from '../components/TripForm'
 import TripMap from '../components/TripMap'
@@ -33,12 +33,31 @@ export default function TripsPage() {
       {past.filter((t) => daysBetween(t.ends_on, today()) <= 30).map((t) => (
         <p key={t.id} className="notice">Weer thuis! <Link to={`/reis/${t.id}/terugblik`}>De terugblik op {t.name}</Link> staat klaar.</p>
       ))}
+      <CostNotices />
       {upcoming.map((t) => <TripCard key={t.id} trip={t} />)}
       <TripMap />
       {past.length > 0 && <h2>Geweest</h2>}
       {past.map((t) => <TripCard key={t.id} trip={t} />)}
     </>
   )
+}
+
+// Wat er met uitgaven moet gebeuren: goedkeuren, of je eigen afgewezen uitgave aanpassen
+function CostNotices() {
+  const { me, canApprove, profiles, trips, expenses } = useFamily()
+  // Is er een penningmeester, dan hoeft de beheerder er niet steeds aan herinnerd te worden
+  const mine = me.role === 'penningmeester' || (canApprove && !profiles.some((p) => p.role === 'penningmeester' && !p.blocked))
+  return trips.map((t) => {
+    const own = expenses.filter((e) => e.trip_id === t.id)
+    const pending = mine ? own.filter((e) => e.status === 'pending').length : 0
+    const rejected = own.filter((e) => e.status === 'rejected' && e.added_by === me.id).length
+    return (
+      <Fragment key={t.id}>
+        {pending > 0 && <p className="notice"><Link to={`/reis/${t.id}#kosten`}>{count(pending, 'uitgave', 'uitgaven')} goedkeuren</Link> voor {t.name}.</p>}
+        {rejected > 0 && <p className="notice"><Link to={`/reis/${t.id}#kosten`}>{count(rejected, 'uitgave', 'uitgaven')} van jou</Link> bij {t.name} {rejected === 1 ? 'is' : 'zijn'} niet goedgekeurd.</p>}
+      </Fragment>
+    )
+  })
 }
 
 function TripCard({ trip }: { trip: Trip }) {

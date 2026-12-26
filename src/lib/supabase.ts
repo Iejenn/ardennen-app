@@ -23,6 +23,8 @@ const REASONS: Record<string, string> = {
   invalid_dates: 'Deze datums passen niet bij de reis.',
   not_found: 'Dit bestaat niet (meer).',
   already_exists: 'Deze staat al in de lijst.',
+  already_approved: 'Deze uitgave is al goedgekeurd. Vraag de penningmeester om hem weg te halen.',
+  changed: 'Deze uitgave is net aangepast. Bekijk hem nog een keer.',
   already_taken: 'Iemand anders neemt dit al mee.',
   list_full: 'De lijst is vol. Haal eerst iets weg.',
   already_claimed: 'Deze persoon is al gekozen door iemand anders. Vraag de beheerder.',

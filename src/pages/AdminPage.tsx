@@ -30,6 +30,7 @@ export default function AdminPage() {
       <section className="card">
         <h2>Accounts</h2>
         <p className="muted small">Heeft iemand de verkeerde naam gekozen? Zet het gezin op “Geen gezin”, dan kan die opnieuw kiezen.</p>
+        <p className="muted small">De penningmeester keurt uitgaven goed voordat ze meetellen. Als beheerder kun jij dat ook.</p>
         <ul className="rows">{profiles.map((p) => <UserRow key={p.id} user={p} />)}</ul>
       </section>
     </>

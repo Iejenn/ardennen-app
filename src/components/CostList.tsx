@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ask } from '../lib/ask'
-import { balances, parseCents, settle } from '../lib/costs'
+import { balances, isApproved, parseCents, settle } from '../lib/costs'
 import { useFamily } from '../lib/family'
-import { cents, today } from '../lib/format'
+import { cents, count, today } from '../lib/format'
 import { tripHouseholds, tripPersons } from '../lib/members'
 import { nightsOf } from '../lib/rooms'
 import type { Expense, ExpenseCategory, Trip } from '../lib/types'
@@ -12,16 +12,19 @@ const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 }
 
 export default function CostList({ trip }: { trip: Trip }) {
-  const { me, isAdmin, households, expenses, expenseShares, save } = useFamily()
+  const { me, isAdmin, canApprove, profiles, households, expenses, expenseShares, save } = useFamily()
   const [editing, setEditing] = useState<string | null>(null) // 'new' of een uitgave-id
   const [busy, setBusy] = useState(false)
   const close = () => setEditing(null)
   const nameOf = (id: string) => households.find((h) => h.id === id)?.name ?? '?'
 
-  const own = expenses.filter((e) => e.trip_id === trip.id)
-  const list = balances(own, expenseShares)
+  // Wat nog iets nodig heeft bovenaan
+  const own = expenses.filter((e) => e.trip_id === trip.id).sort((a, b) => Number(isApproved(a)) - Number(isApproved(b)))
+  const approved = own.filter(isApproved)
+  const waiting = own.filter((e) => e.status === 'pending')
+  const list = balances(approved, expenseShares)
   const transfers = settle(list)
-  const costs = own.filter((e) => e.category !== 'repayment')
+  const costs = approved.filter((e) => e.category !== 'repayment')
   const total = costs.reduce((sum, e) => sum + e.amount_cents, 0)
 
   async function markPaid(from: string, to: string, amount: number) {
@@ -50,16 +53,19 @@ export default function CostList({ trip }: { trip: Trip }) {
       {own.length > 0 && (
         <div className="card">
           <h3>Afrekenen</h3>
-          {!transfers.length && <p>Alles is verrekend.</p>}
+          {!transfers.length && <p>{approved.length ? 'Alles is verrekend.' : 'Er is nog niets goedgekeurd.'}</p>}
+          {waiting.length > 0 && <p className="muted small">{count(waiting.length, 'uitgave telt', 'uitgaven tellen')} nog niet mee: eerst goedkeuren.</p>}
           <ul className="rows">
             {transfers.map((t) => (
               <li key={t.from + t.to}>
                 <div>{nameOf(t.from)} betaalt <strong>{cents(t.cents)}</strong> aan {nameOf(t.to)}</div>
-                <button className="btn btn-small" disabled={busy} onClick={() => void markPaid(t.from, t.to, t.cents)}>Is betaald</button>
+                {waiting.some((e) => e.category === 'repayment' && e.paid_by === t.from && expenseShares.some((s) => s.expense_id === e.id && s.household_id === t.to))
+                  ? <span className="badge">Betaling gemeld</span>
+                  : <button className="btn btn-small" disabled={busy} onClick={() => void markPaid(t.from, t.to, t.cents)}>Is betaald</button>}
               </li>
             ))}
           </ul>
-          <div className="table-wrap">
+          {approved.length > 0 && <div className="table-wrap">
             <table>
               <thead><tr><th>Gezin</th><th>Eigen deel</th><th>Voorgeschoten</th></tr></thead>
               <tbody>
@@ -69,7 +75,7 @@ export default function CostList({ trip }: { trip: Trip }) {
               </tbody>
               <tfoot><tr><td>Totaal</td><td>{cents(total)}</td><td>{cents(total)}</td></tr></tfoot>
             </table>
-          </div>
+          </div>}
         </div>
       )}
 
@@ -81,10 +87,14 @@ export default function CostList({ trip }: { trip: Trip }) {
               const shares = expenseShares.filter((s) => s.expense_id === e.id)
               if (editing === e.id) return <li key={e.id}><ExpenseForm trip={trip} expense={e} onDone={close} /></li>
               const canEdit = isAdmin || e.added_by === me.id
+              const canDelete = canApprove || (e.added_by === me.id && e.status !== 'approved')
+              const by = profiles.find((p) => p.id === e.added_by)?.display_name
               return (
                 <li key={e.id}>
                   <div>
-                    <strong>{e.description}</strong>
+                    <strong>{e.description}</strong>{' '}
+                    {e.status === 'pending' && <span className="badge">Wacht op goedkeuring</span>}
+                    {e.status === 'rejected' && <span className="badge badge-warn">Afgewezen</span>}
                     <div className="muted small">
                       {e.category === 'repayment'
                         ? `${nameOf(e.paid_by)} aan ${shares.map((s) => nameOf(s.household_id)).join(', ')}`
@@ -95,13 +105,15 @@ export default function CostList({ trip }: { trip: Trip }) {
                         {shares.map((s) => `${nameOf(s.household_id)} ${Number(s.shares).toLocaleString('nl-NL')}`).join(' · ')}
                       </div>
                     )}
+                    {!isApproved(e) && by && <div className="muted small">Ingevoerd door {by}</div>}
+                    {e.status === 'rejected' && e.review_note && <div className="small">Reden: {e.review_note}</div>}
                   </div>
                   <div className="row-controls">
                     <strong className="amount">{cents(e.amount_cents)}</strong>
                     {canEdit && e.category !== 'repayment' && (
                       <button className="btn btn-small" aria-label={`${e.description} aanpassen`} onClick={() => setEditing(e.id)}>Aanpassen</button>
                     )}
-                    {canEdit && (
+                    {canDelete && (
                       <button
                         className="btn btn-small btn-danger"
                         aria-label={`${e.description} verwijderen`}
@@ -111,6 +123,7 @@ export default function CostList({ trip }: { trip: Trip }) {
                       </button>
                     )}
                   </div>
+                  {canApprove && e.status === 'pending' && <Review key={e.changed_at} expense={e} />}
                 </li>
               )
             })}
@@ -121,8 +134,41 @@ export default function CostList({ trip }: { trip: Trip }) {
   )
 }
 
+// Goedkeuren of afwijzen met een reden, zodat de indiener weet wat er moet gebeuren
+function Review({ expense }: { expense: Expense }) {
+  const { save } = useFamily()
+  const [rejecting, setRejecting] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function review(approve: boolean) {
+    setBusy(true)
+    // p_seen: is de uitgave intussen aangepast, dan weigert de database
+    await save('review_expense', { p_id: expense.id, p_approve: approve, p_seen: expense.changed_at, p_note: approve ? null : note })
+    setBusy(false)
+  }
+
+  if (!rejecting) {
+    return (
+      <div className="actions review">
+        <button className="btn btn-primary btn-small" aria-label={`${expense.description} goedkeuren`} disabled={busy} onClick={() => void review(true)}>Goedkeuren</button>
+        <button className="btn btn-small" aria-label={`${expense.description} afwijzen`} disabled={busy} onClick={() => setRejecting(true)}>Afwijzen</button>
+      </div>
+    )
+  }
+  return (
+    <form className="form subform review" onSubmit={(e) => { e.preventDefault(); void review(false) }}>
+      <label>Wat klopt er niet?<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="bijv. Het bedrag is 45 euro" required autoFocus /></label>
+      <div className="actions">
+        <button className="btn btn-primary btn-small" disabled={busy}>Afwijzen</button>
+        <button type="button" className="btn btn-small" onClick={() => setRejecting(false)}>Annuleren</button>
+      </div>
+    </form>
+  )
+}
+
 function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense; onDone: () => void }) {
-  const { me, households: all, persons: everyone, participation, expenses, expenseShares, save } = useFamily()
+  const { me, canApprove, households: all, persons: everyone, participation, expenses, expenseShares, save } = useFamily()
 
   // Wie niet meer meegaat staat er alleen bij als die op deze reis was, of al in deze uitgave staat
   const persons = tripPersons(trip, everyone, participation, today())
@@ -224,6 +270,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
         {value && totalShares > 0 ? <p className="small">{cents(value / totalShares)} per deel</p> : null}
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
+      {!canApprove && <p className="muted small">De uitgave telt mee zodra de penningmeester hem heeft goedgekeurd.</p>}
       <div className="actions">
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>
         <button type="button" className="btn" onClick={onDone}>Annuleren</button>
