@@ -122,7 +122,7 @@ export default function QuizPage() {
             </>
           ) : (
             <>
-              <p>Je naam staat nog niet in de lijst. Voeg jezelf toe bij je gezin en tik daarna op “Dit ben ik”.</p>
+              <p>Je naam staat nog niet in de lijst. Voeg jezelf toe bij je gezin en kies daarna je naam.</p>
               <Link className="btn btn-primary btn-block" to="/gezinnen">Naar Gezinnen</Link>
             </>
           )}

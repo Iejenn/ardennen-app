@@ -39,7 +39,8 @@ export default function HouseholdsPage() {
         </>
       )}
       {adding && <HouseholdForm onDone={() => setAdding(false)} />}
-      {[...own, ...others].map((h) => <HouseholdCard key={h.id} household={h} />)}
+      {own.map((h) => <section key={h.id} className="card"><HouseholdRow household={h} /></section>)}
+      {others.length > 0 && <section className="card families">{others.map((h) => <HouseholdRow key={h.id} household={h} />)}</section>}
       <FormerMembers />
     </>
   )
@@ -94,9 +95,9 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
     if (result.ok) onDone?.()
   }
 
-  if (household && stopping) return <section className="card"><StopForm people={members} name={household.name} onDone={() => { setStopping(false); onDone?.() }} /></section>
+  if (household && stopping) return <StopForm people={members} name={household.name} onDone={() => { setStopping(false); onDone?.() }} />
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className={household ? 'form subform' : 'card form'} onSubmit={submit}>
       <div className="grid-2">
         <label>Naam van het gezin<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
         <label>Huisdieren die meegaan<input type="number" min={0} max={10} value={pets} onChange={(e) => setPets(Number(e.target.value))} /></label>
@@ -120,7 +121,8 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
   )
 }
 
-function HouseholdCard({ household }: { household: Household }) {
+// Eén gezin in een paar regels: naam, en iedereen als klein label. Tik op een label om diegene aan te passen.
+function HouseholdRow({ household }: { household: Household }) {
   const { me, persons, profiles, isAdmin, save } = useFamily()
   const claimed = new Set(profiles.map((p) => p.person_id))
   const [editing, setEditing] = useState<string | null>(null) // 'household', 'new' of een persoon-id
@@ -128,49 +130,51 @@ function HouseholdCard({ household }: { household: Household }) {
   const canEdit = isAdmin || household.id === me.household_id
   const needs = householdNeeds(members)
   const close = () => setEditing(null)
-
-  if (editing === 'household') return <HouseholdForm household={household} onDone={close} />
+  const toggle = (key: string) => setEditing(editing === key ? null : key)
+  const person = members.find((p) => p.id === editing)
+  const free = household.id === me.household_id && !me.person_id ? members.filter((p) => !p.is_child && !claimed.has(p.id)) : []
 
   return (
-    <section className="card">
-      <div className="page-head">
+    <div className="family">
+      <div className="family-head">
         <h2>{household.name}</h2>
-        {canEdit && <button className="btn btn-small" onClick={() => setEditing('household')}>Aanpassen</button>}
+        <span className="muted small">
+          {count(needs.people, 'persoon', 'personen')} · {count(needs.rooms, 'kamer', 'kamers')}
+          {household.pets > 0 && ` · ${count(household.pets, 'huisdier', 'huisdieren')}`}
+        </span>
+        {canEdit && (
+          <button className="pencil" aria-label={`${household.name} aanpassen`} aria-expanded={editing === 'household'} onClick={() => toggle('household')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z M14.5 6.5l3 3" /></svg>
+          </button>
+        )}
       </div>
-      <p className="muted small">
-        {count(needs.people, 'persoon', 'personen')}, {count(needs.rooms, 'slaapkamer', 'slaapkamers')}
-        {household.pets > 0 && `, ${count(household.pets, 'huisdier', 'huisdieren')}`}
-      </p>
-      {household.notes && <p className="notes">{household.notes}</p>}
-      <ul className="tiles">
-        {members.map((p) =>
-          editing === p.id ? (
-            <li key={p.id} className="tile-panel"><PersonForm householdId={household.id} person={p} onDone={close} /></li>
-          ) : (
-            <li key={p.id} className="tile">
-              <strong>{p.name}{p.id === me.person_id && <> <span className="badge badge-good">Jij</span></>}</strong>
-              <span className="muted small">
-                {p.is_child ? `Kind, ${SLEEP_LABELS.child[p.sleep].toLowerCase()}` : p.sleep === 'own' ? SLEEP_LABELS.adult.own : 'Volwassene'}
-                {p.needs_cot && ', kinderbedje'}
-                {p.id !== me.person_id && claimed.has(p.id) && ', heeft een account'}
-              </span>
-              {canEdit && (
-                <div className="tile-end">
-                  {household.id === me.household_id && !me.person_id && !p.is_child && !claimed.has(p.id) && (
-                    <button className="btn btn-small" onClick={() => confirm(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Dit ben ik</button>
-                  )}
-                  <button className="tile-link" aria-label={`${p.name} aanpassen`} onClick={() => setEditing(p.id)}>Aanpassen</button>
-                </div>
-              )}
+      {household.notes && <p className="notes muted small">{household.notes}</p>}
+      <ul className="chips">
+        {members.map((p) => {
+          const label = <>{p.name}{p.is_child && <span className="muted">kind</span>}{p.id === me.person_id && <span className="badge badge-good">Jij</span>}</>
+          return (
+            <li key={p.id}>
+              {canEdit
+                ? <button className="chip" aria-label={`${p.name} aanpassen`} aria-expanded={editing === p.id} onClick={() => toggle(p.id)}>{label}</button>
+                : <span className="chip">{label}</span>}
             </li>
-          ),
+          )
+        })}
+        {canEdit && (
+          <li><button className="chip chip-add" aria-label={`Persoon toevoegen bij ${household.name}`} aria-expanded={editing === 'new'} onClick={() => toggle('new')}>+</button></li>
         )}
       </ul>
-      {editing === 'new' && <PersonForm householdId={household.id} onDone={close} />}
-      <div className="actions">
-        {canEdit && editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Persoon toevoegen</button>}
-      </div>
-    </section>
+      {free.length > 0 && !editing && (
+        <div className="actions">
+          {free.map((p) => (
+            <button key={p.id} className="btn btn-small" onClick={() => confirm(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Ik ben {p.name}</button>
+          ))}
+        </div>
+      )}
+      {editing === 'household' && <HouseholdForm household={household} onDone={close} />}
+      {/* key: wissel je van label, dan moet het formulier de gegevens van die persoon laden */}
+      {(person || editing === 'new') && <PersonForm key={editing} householdId={household.id} person={person} onDone={close} />}
+    </div>
   )
 }
 
