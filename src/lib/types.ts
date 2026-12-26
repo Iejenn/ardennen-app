@@ -62,6 +62,7 @@ export type House = {
   pets_allowed: boolean
   price: number | null
   notes: string | null
+  image_url?: string | null // ontbreekt zolang 006 niet gedraaid is
   chosen: boolean
   added_by: string | null
 }

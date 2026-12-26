@@ -15,7 +15,7 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
    gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
 3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
    een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
-   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql` en `005_bathrooms.sql` (slaan meteen op).
+   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql` en `006_house_photo.sql` (slaan meteen op).
 4. **`.github/workflows/pages.yml`:** vul de project-URL en de *publishable* key in (nooit de secret of
    service_role key).
 5. **GitHub → Settings → Pages → Source: GitHub Actions.** Elke push naar `main` zet de app online.
@@ -62,6 +62,8 @@ psql -d ardennen_test -f tests/local-stub.sql
 sed 's/^ROLLBACK;/COMMIT;/' supabase/001_schema.sql | psql -d ardennen_test
 psql -d ardennen_test -f supabase/002_reply_and_join.sql
 psql -d ardennen_test -f supabase/003_claim_person.sql -f supabase/004_share_room.sql -f supabase/005_bathrooms.sql
+# 006 heeft lokaal de extensie pgsql-http nodig (op Supabase al aanwezig)
+psql -d ardennen_test -f supabase/006_house_photo.sql
 psql -d ardennen_test -f tests/database.sql   # eindigt met ALLES OK
 ```
 

@@ -24,6 +24,8 @@ const REASONS: Record<string, string> = {
   already_exists: 'Deze staat al in de lijst.',
   already_claimed: 'Deze persoon is al gekozen door iemand anders. Vraag de beheerder.',
   already_linked: 'Je hebt al een persoon of gezin gekozen. Vraag de beheerder om dit te wijzigen.',
+  no_image: 'Via deze link is geen foto gevonden. Je kunt bij Aanpassen zelf een foto-link plakken.',
+  invalid_image: 'Deze foto-link werkt niet. Hij moet met https:// beginnen.',
   has_expenses: 'Dit gezin staat in de kosten van een reis en kan daarom niet weg.',
   cannot_change_self: 'Je kunt je eigen rol of blokkade niet aanpassen.',
 }

@@ -8,3 +8,6 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
 -- Supabase geeft nieuwe tabellen/functies standaard ruime rechten; de test moet dat ook doen
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
+
+-- Supabase zet extensies in een eigen schema
+CREATE SCHEMA IF NOT EXISTS extensions;

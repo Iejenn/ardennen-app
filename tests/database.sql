@@ -69,6 +69,13 @@ DO $$ BEGIN
   ASSERT (SELECT bathrooms FROM public.houses) = 3, 'badkamers bewaard';
   ASSERT (SELECT count(*) FROM public.house_facilities) = 1, 'fout laat faciliteiten staan';
 END $$;
+-- Foto's: eigen link bewaren, foute links en interne adressen weigeren
+SELECT pg_temp.expect('foto-link', public.set_house_image(:'house','https://example.com/a.jpg'), 'ok');
+SELECT pg_temp.expect('foto zonder https', public.set_house_image(:'house','javascript:alert(1)'), 'invalid_image');
+DO $$ BEGIN ASSERT (SELECT image_url FROM public.houses) = 'https://example.com/a.jpg', 'foto bewaard'; END $$;
+SELECT pg_temp.expect('intern adres in huis', public.save_house(:'house',:'trip','Huis',5,10,false,'http://127.0.0.1/x',NULL,NULL,ARRAY[:'fac']::uuid[],3), 'ok');
+SELECT pg_temp.expect('intern adres', public.set_house_image(:'house'), 'no_image');
+SELECT pg_temp.expect('foto onbekend huis', public.set_house_image(gen_random_uuid(),'https://example.com/a.jpg'), 'not_allowed');
 SELECT pg_temp.expect('lid kiest huis', public.choose_house(:'house',true), 'not_allowed');
 SELECT pg_temp.expect('lid verwijdert reis', public.delete_trip(:'trip'), 'not_allowed');
 

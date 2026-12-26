@@ -11,7 +11,15 @@ type Props = { trip: Trip; needs: Needs; pets: number; householdIds: Set<string>
 export default function HouseList({ trip, needs, pets, householdIds }: Props) {
   const { me, isAdmin, profiles, facilities, votes, houses, houseFacilities, persons, participation, rooms, roomMembers, save } = useFamily()
   const [editing, setEditing] = useState<string | null>(null) // 'new' of een huis-id
+  const [fetching, setFetching] = useState<string | null>(null) // huis waarvan de foto wordt opgehaald
   const close = () => setEditing(null)
+
+  // Zonder eigen foto-link zoekt de database er een via de link van het huis
+  async function loadPhoto(id: string, imageUrl?: string) {
+    setFetching(id)
+    await save('set_house_image', { p_house_id: id, ...(imageUrl && { p_image_url: imageUrl }) })
+    setFetching(null)
+  }
 
   // De prijs per persoon hangt af van wie er echt meegaat, dus tonen we beide uitersten
   const certain = peakNeeds(trip, persons, participation, false, rooms, roomMembers).people
@@ -42,15 +50,19 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
         <h2>Huizen</h2>
         {editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Huis toevoegen</button>}
       </div>
-      {editing === 'new' && <HouseForm trip={trip} onDone={close} />}
+      {editing === 'new' && <HouseForm trip={trip} onDone={close} onPhoto={loadPhoto} />}
       {!rated.length && editing !== 'new' && (
         <p className="card muted">Nog geen huizen. Voeg er een toe en zie meteen hoe goed het bij de wensen past.</p>
       )}
       {rated.map(({ house, score, problems, missingMusts }) =>
         editing === house.id ? (
-          <HouseForm key={house.id} trip={trip} house={house} onDone={close} />
+          <HouseForm key={house.id} trip={trip} house={house} onDone={close} onPhoto={loadPhoto} />
         ) : (
           <article key={house.id} className={`card house ${house.chosen ? 'is-chosen' : ''}`}>
+            {house.image_url && (
+              // Laadt de foto niet (meer), dan verbergen we hem
+              <img key={house.image_url} className="house-photo" src={house.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true }} />
+            )}
             <div className="page-head">
               <div>
                 <h3>{house.name} {house.chosen && <span className="badge badge-good">Gekozen</span>}</h3>
@@ -79,6 +91,11 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
                   {house.chosen ? 'Keuze intrekken' : 'Kiezen'}
                 </button>
               )}
+              {(isAdmin || house.added_by === me.id) && house.url && house.image_url === null && (
+                <button className="btn btn-small" disabled={fetching !== null} onClick={() => void loadPhoto(house.id)}>
+                  {fetching === house.id ? 'Foto zoeken…' : 'Foto ophalen'}
+                </button>
+              )}
               {(isAdmin || house.added_by === me.id) && <button className="btn btn-small" onClick={() => setEditing(house.id)}>Aanpassen</button>}
             </div>
           </article>
@@ -88,10 +105,15 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
   )
 }
 
-function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone: () => void }) {
-  const { facilities, houseFacilities, save } = useFamily()
+type HouseFormProps = { trip: Trip; house?: House; onDone: () => void; onPhoto: (id: string, imageUrl?: string) => Promise<void> }
+
+function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
+  const { facilities, houses, houseFacilities, save } = useFamily()
+  // Zolang 006 niet gedraaid is, kent de database nog geen foto's
+  const photosReady = !houses.length || 'image_url' in houses[0]
   const [name, setName] = useState(house?.name ?? '')
   const [url, setUrl] = useState(house?.url ?? '')
+  const [image, setImage] = useState(house?.image_url ?? '')
   const [bedrooms, setBedrooms] = useState(String(house?.bedrooms ?? ''))
   const [bathrooms, setBathrooms] = useState(String(house?.bathrooms ?? ''))
   const [sleeps, setSleeps] = useState(String(house?.sleeps ?? ''))
@@ -148,7 +170,16 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
       ...(bathrooms && { p_bathrooms: Number(bathrooms) }),
     })
     setBusy(false)
-    if (result.ok) onDone()
+    if (!result.ok) return
+    onDone()
+    // De foto komt daarna: zo is het huis nooit kwijt als de site traag is of niet meewerkt
+    if (photosReady) {
+      const id = String(result.id)
+      const typed = image.trim()
+      const changed = typed !== (house?.image_url ?? '')
+      if (typed && changed) void onPhoto(id, typed)
+      else if (url && (!typed || url !== house?.url)) void onPhoto(id)
+    }
   }
 
   return (
@@ -166,6 +197,12 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
       )}
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
       <label>Link naar het huis<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
+      {photosReady && (
+        <label>
+          Link naar foto
+          <input type="url" value={image} onChange={(e) => setImage(e.target.value)} maxLength={2000} placeholder="Leeg laten: de app zoekt zelf" pattern="[hH][tT][tT][pP][sS]://.*" />
+        </label>
+      )}
       <div className="grid-2">
         <label>Slaapkamers<input type="number" min={1} max={50} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} required /></label>
         <label>Badkamers<input type="number" min={1} max={50} value={bathrooms} onChange={(e) => changeBathrooms(e.target.value)} /></label>
