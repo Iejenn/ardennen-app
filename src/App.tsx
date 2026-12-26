@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import { useAuth } from './lib/auth'
 import { FamilyProvider, useFamily } from './lib/family'
@@ -10,9 +10,12 @@ import ClaimPage from './pages/ClaimPage'
 import HouseholdsPage from './pages/HouseholdsPage'
 import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
+import NotFoundPage from './pages/NotFoundPage'
 import TripPage from './pages/TripPage'
 import TripsPage from './pages/TripsPage'
 import WishesPage from './pages/WishesPage'
+
+const PATHS = ['/', '/reis/:id', '/wensen', '/uitjes', '/gezinnen', '/beheer']
 
 function Message({ title, text, logout }: { title: string; text: string; logout?: boolean }) {
   return (
@@ -47,6 +50,10 @@ function Home() {
 
 export default function App() {
   const { session, profile, loading } = useAuth()
+  const { pathname } = useLocation()
+
+  // Voor het inloggen al: een verkeerde link is ook zonder account verkeerd
+  if (!PATHS.some((p) => matchPath(p, pathname))) return <NotFoundPage />
 
   if (!supabaseConfigured) {
     return <Message title="Ardennen App" text="Bijna klaar! De app is nog niet aan de database gekoppeld." />
@@ -69,7 +76,7 @@ export default function App() {
           <Route path="/gezinnen" element={<HouseholdsPage />} />
           {/* Alleen weergave; de echte rechtencontrole zit in de database */}
           {profile.role === 'beheerder' && <Route path="/beheer" element={<AdminPage />} />}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </FamilyProvider>
     </Layout>
