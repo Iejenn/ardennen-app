@@ -15,10 +15,9 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
    gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
 3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
    een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
-4. **GitHub → Settings → Secrets and variables → Actions → Variables:** voeg toe
-   - `VITE_SUPABASE_URL`: de project-URL
-   - `VITE_SUPABASE_ANON_KEY`: de *publishable* key (nooit de secret of service_role key)
-5. **Actions → Deploy naar GitHub Pages → Run workflow.**
+4. **`.github/workflows/pages.yml`:** vul de project-URL en de *publishable* key in (nooit de secret of
+   service_role key).
+5. **GitHub → Settings → Pages → Source: GitHub Actions.** Elke push naar `main` zet de app online.
 6. Registreer jezelf in de app en maak jezelf beheerder via de SQL Editor (vervang `jouwnaam`):
    ```sql
    UPDATE public.profiles SET role = 'beheerder' WHERE username = 'jouwnaam';

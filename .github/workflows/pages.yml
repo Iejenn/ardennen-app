@@ -29,10 +29,10 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          # Settings > Secrets and variables > Actions > Variables. Deze waarden zijn
-          # niet geheim (ze staan in de browser); de beveiliging zit in de database.
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Publieke waarden (ze staan toch in de browser); de beveiliging zit in de database.
+          # Zet hier nooit een sb_secret_- of service_role-key neer.
+          VITE_SUPABASE_URL: https://oteaguqauimzsijfoaih.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_2JLPDkYHCVsiOxEOlaPM5w_I4taYI1-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
