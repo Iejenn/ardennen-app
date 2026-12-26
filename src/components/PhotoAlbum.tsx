@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { photoLinks, photoPaths, removePhotoFiles, uploadPhoto } from '../lib/photos'
 import type { Photo, Trip } from '../lib/types'
@@ -39,7 +40,7 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
   }
 
   async function remove(photo: Photo) {
-    if (!confirm('Deze foto voor iedereen verwijderen?')) return
+    if (!await ask('Deze foto voor iedereen verwijderen?', 'Verwijderen')) return
     setOpen(null)
     if (await removePhotoFiles([photo])) await save('delete_photo', { p_id: photo.id })
     else setMessage('Verwijderen is niet gelukt, probeer het opnieuw.')

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { isActive } from '../lib/members'
 import type { Person } from '../lib/types'
@@ -12,7 +13,7 @@ export default function ClaimPage({ onSkip }: { onSkip: () => void }) {
   const claimed = new Set(profiles.map((p) => p.person_id))
 
   async function claim(person: Person, household: string) {
-    if (!confirm(`Ben jij ${person.name} van ${household}?`)) return
+    if (!await ask(`Ben jij ${person.name} van ${household}?`)) return
     setBusy(true)
     await save('claim_person', { p_person_id: person.id })
     setBusy(false)

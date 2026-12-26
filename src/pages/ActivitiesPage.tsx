@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { byVotes } from '../lib/activities'
 import { count, formatDay, today } from '../lib/format'
@@ -102,7 +103,7 @@ function ActivityForm({ activity, onDone }: { activity?: Activity; onDone: () =>
       <div className="actions">
         <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
         <button type="button" className="btn btn-small" onClick={onDone}>Annuleren</button>
-        {activity && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => confirm(`"${activity.name}" en alle stemmen erop verwijderen?`) && void run('delete_activity', { p_id: activity.id })}>Verwijderen</button>}
+        {activity && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={async () => await ask(`"${activity.name}" en alle stemmen erop verwijderen?`, 'Verwijderen') && void run('delete_activity', { p_id: activity.id })}>Verwijderen</button>}
       </div>
     </form>
   )

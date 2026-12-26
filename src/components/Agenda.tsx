@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { addDays, daysBetween, formatDay, today } from '../lib/format'
 import { tripHouseholds, tripPersons } from '../lib/members'
@@ -201,7 +202,7 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
       <div className="actions">
         <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
         <button type="button" className="btn btn-small" onClick={() => onDone()}>Annuleren</button>
-        {plan && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => confirm(`"${plan.title}" verwijderen?`) && void run('delete_plan', { p_id: plan.id })}>Verwijderen</button>}
+        {plan && <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={async () => await ask(`"${plan.title}" verwijderen?`, 'Verwijderen') && void run('delete_plan', { p_id: plan.id })}>Verwijderen</button>}
       </div>
     </form>
   )

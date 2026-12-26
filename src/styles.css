@@ -129,6 +129,10 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .btn-block { display: inline-block; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 .btn-danger { color: var(--danger); }
+.ask { width: min(360px, calc(100vw - 32px)); margin: auto; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
+.ask::backdrop { background: rgb(0 0 0 / 0.6); }
+.ask p { margin: 0 0 18px; }
+.ask .actions { justify-content: flex-end; }
 .btn-link { background: none; border-color: transparent; color: var(--accent); }
 .btn-small { padding: 7px 12px; font-size: 0.875rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }

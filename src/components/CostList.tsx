@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ask } from '../lib/ask'
 import { balances, parseCents, settle } from '../lib/costs'
 import { useFamily } from '../lib/family'
 import { cents, today } from '../lib/format'
@@ -24,7 +25,7 @@ export default function CostList({ trip }: { trip: Trip }) {
   const total = costs.reduce((sum, e) => sum + e.amount_cents, 0)
 
   async function markPaid(from: string, to: string, amount: number) {
-    if (!confirm(`${nameOf(from)} heeft ${cents(amount)} betaald aan ${nameOf(to)}?`)) return
+    if (!await ask(`${nameOf(from)} heeft ${cents(amount)} betaald aan ${nameOf(to)}?`)) return
     setBusy(true)
     await save('save_expense', {
       p_id: null, p_trip_id: trip.id, p_category: 'repayment', p_description: 'Terugbetaling',
@@ -104,7 +105,7 @@ export default function CostList({ trip }: { trip: Trip }) {
                       <button
                         className="btn btn-small btn-danger"
                         aria-label={`${e.description} verwijderen`}
-                        onClick={() => confirm(`"${e.description}" van ${cents(e.amount_cents)} verwijderen?`) && void save('delete_expense', { p_id: e.id })}
+                        onClick={async () => await ask(`"${e.description}" van ${cents(e.amount_cents)} verwijderen?`, 'Verwijderen') && void save('delete_expense', { p_id: e.id })}
                       >
                         ✕
                       </button>

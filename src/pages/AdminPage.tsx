@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { rpc } from '../lib/supabase'
 import { ROLE_LABELS, type Profile, type Role } from '../lib/types'
@@ -22,7 +23,7 @@ export default function AdminPage() {
         <h2>Familiecode</h2>
         <p>Stuur deze code samen met de link van de app naar je familie. Zonder code ziet een nieuw account niets.</p>
         <p className="code">{code || '…'}</p>
-        <button className="btn btn-small" onClick={() => confirm('Nieuwe code maken? De oude werkt dan niet meer.') && void loadCode(true)}>
+        <button className="btn btn-small" onClick={async () => await ask('Nieuwe code maken? De oude werkt dan niet meer.') && void loadCode(true)}>
           Nieuwe code
         </button>
       </section>

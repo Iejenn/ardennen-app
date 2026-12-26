@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { count, euro, today } from '../lib/format'
 import { isBotCheck, parseHouse, parsePage, type HousePage } from '../lib/houseImport'
@@ -254,7 +255,7 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>
         <button type="button" className="btn" onClick={onDone}>Annuleren</button>
         {house && (
-          <button type="button" className="btn btn-danger" onClick={() => confirm(`${house.name} verwijderen?`) && void save('delete_house', { p_id: house.id })}>
+          <button type="button" className="btn btn-danger" onClick={async () => await ask(`${house.name} verwijderen?`, 'Verwijderen') && void save('delete_house', { p_id: house.id })}>
             Verwijderen
           </button>
         )}

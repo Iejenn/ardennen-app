@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { isActive } from '../lib/members'
 import type { Person } from '../lib/types'
@@ -41,9 +42,9 @@ export function FormerMembers() {
   const former = persons.filter((p) => !isActive(p))
   if (!former.length) return null
 
-  function restore(p: Person) {
+  async function restore(p: Person) {
     const blocked = isAdmin && profiles.some((x) => x.person_id === p.id && x.blocked)
-    if (!confirm(`${p.name} gaat weer mee${blocked ? ' en krijgt weer toegang tot de app' : ''}?`)) return
+    if (!await ask(`${p.name} gaat weer mee${blocked ? ' en krijgt weer toegang tot de app' : ''}?`)) return
     void save('set_persons_active', { p_person_ids: [p.id], p_active: true, ...(blocked && { p_access: true }) })
   }
 
@@ -62,11 +63,11 @@ export function FormerMembers() {
             </div>
             {(isAdmin || p.household_id === me.household_id) && (
               <div className="row-controls">
-                <button className="btn btn-small" aria-label={`${p.name} gaat weer mee`} onClick={() => restore(p)}>Gaat weer mee</button>
+                <button className="btn btn-small" aria-label={`${p.name} gaat weer mee`} onClick={() => void restore(p)}>Gaat weer mee</button>
                 <button
                   className="btn btn-small btn-danger"
                   aria-label={`${p.name} verwijderen`}
-                  onClick={() => confirm(removeText(p.name)) && void save('delete_person', { p_id: p.id })}
+                  onClick={async () => await ask(removeText(p.name), 'Verwijderen') && void save('delete_person', { p_id: p.id })}
                 >
                   Verwijderen
                 </button>

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
 import { facilityScores } from '../lib/rating'
@@ -113,7 +114,7 @@ function FacilityForm({ facility, onDone }: { facility: Facility; onDone: () => 
           type="button"
           className="btn btn-small btn-danger"
           disabled={busy}
-          onClick={() => confirm(`"${facility.name}" en alle stemmen erop verwijderen?`) && void run('delete_facility', {})}
+          onClick={async () => await ask(`"${facility.name}" en alle stemmen erop verwijderen?`, 'Verwijderen') && void run('delete_facility', {})}
         >
           Verwijderen
         </button>

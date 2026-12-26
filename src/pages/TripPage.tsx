@@ -8,6 +8,7 @@ import PhotoAlbum from '../components/PhotoAlbum'
 import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
 import { tripPersons } from '../lib/members'
@@ -60,7 +61,7 @@ export default function TripPage() {
                 className="btn btn-small btn-danger"
                 onClick={async () => {
                   const album = (photos ?? []).filter((p) => p.trip_id === trip.id)
-                  if (!confirm(`"${trip.name}" met alle aanmeldingen, huizen${album.length ? ` en ${count(album.length, 'foto', "foto's")}` : ''} verwijderen?`)) return
+                  if (!await ask(`"${trip.name}" met alle aanmeldingen, huizen${album.length ? ` en ${count(album.length, 'foto', "foto's")}` : ''} verwijderen?`, 'Verwijderen')) return
                   if (!(await save('delete_trip', { p_id: trip.id })).ok) return
                   void removePhotoFiles(album) // bestanden gaan niet vanzelf mee
                   navigate('/')

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import FamilyCards from '../components/FamilyCards'
 import { FormerMembers, removeText, StopForm } from '../components/FormerMembers'
 import MoveForm from '../components/MoveForm'
+import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
 import { isActive, isFormer, withDescendants } from '../lib/members'
@@ -128,7 +129,7 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
           <button
             type="button"
             className="btn btn-danger"
-            onClick={() => confirm(`${household.name} met alle personen helemaal verwijderen? Ze verdwijnen dan ook uit alle oude reizen. Dit kan niet terug.`) && void save('delete_household', { p_id: household.id })}
+            onClick={async () => await ask(`${household.name} met alle personen helemaal verwijderen? Ze verdwijnen dan ook uit alle oude reizen. Dit kan niet terug.`, 'Verwijderen') && void save('delete_household', { p_id: household.id })}
           >
             Verwijderen
           </button>
@@ -184,7 +185,7 @@ function HouseholdRow({ household }: { household: Household }) {
       {free.length > 0 && !editing && (
         <div className="actions">
           {free.map((p) => (
-            <button key={p.id} className="btn btn-small" onClick={() => confirm(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Ik ben {p.name}</button>
+            <button key={p.id} className="btn btn-small" onClick={async () => await ask(`Ben jij ${p.name}?`) && void save('claim_person', { p_person_id: p.id })}>Ik ben {p.name}</button>
           ))}
         </div>
       )}
@@ -260,7 +261,7 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
           <button
             type="button"
             className="btn btn-small btn-danger"
-            onClick={() => confirm(removeText(person.name)) && void save('delete_person', { p_id: person.id })}
+            onClick={async () => await ask(removeText(person.name), 'Verwijderen') && void save('delete_person', { p_id: person.id })}
           >
             Verwijderen
           </button>
