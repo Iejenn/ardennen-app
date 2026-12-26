@@ -15,11 +15,18 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span>Ardennen</span>
           </NavLink>
           <nav className="nav">
-            <NavLink to="/" end>Reizen</NavLink>
             <NavLink to="/wensen">Wensen</NavLink>
             <NavLink to="/uitjes">Uitjes</NavLink>
             <NavLink to="/gezinnen">Gezinnen</NavLink>
-            {profile?.role === 'beheerder' && <NavLink to="/beheer">Beheer</NavLink>}
+            {profile?.role === 'beheerder' && (
+              <NavLink to="/beheer" className="nav-icon" aria-label="Beheer" title="Beheer">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" aria-hidden="true">
+                  {/* Tandwiel: een ring met acht tanden (streepjeslijn) eromheen */}
+                  <circle cx="12" cy="12" r="5.5" strokeWidth="3" />
+                  <circle cx="12" cy="12" r="8.6" strokeWidth="3.4" strokeDasharray="3.4 3.354" transform="rotate(-11.3 12 12)" />
+                </svg>
+              </NavLink>
+            )}
           </nav>
         </div>
       </header>

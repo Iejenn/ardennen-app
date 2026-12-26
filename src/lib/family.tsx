@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import LoadingScreen from '../components/LoadingScreen'
 import OfflinePage from '../pages/OfflinePage'
 import { useAuth } from './auth'
+import { today } from './format'
+import { isActive } from './members'
 import { reasonText, rpc, supabase, type RpcResult } from './supabase'
 import type { Activity, ActivityVote, Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Photo, Plan, Profile, Room, RoomMember, Trip, Vote } from './types'
 
@@ -66,6 +68,20 @@ async function fetchAll(): Promise<Data | null> {
   return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares, rooms: rooms.data ?? [], roomMembers: members.data ?? [], plans: plans.data, activities: activities.data, activityVotes: activityVotes.data ?? [], photos: photos.data } as Data
 }
 
+// Stemmen van wie niet meer meegaat of geen toegang meer heeft, sturen de keuze voor nieuwe reizen niet.
+// Je eigen stem zie je altijd.
+function withoutFormerVotes(data: Data, meId: string): Data {
+  const former = new Set(data.persons.filter((p) => !isActive(p)).map((p) => p.id))
+  const gone = new Set(data.profiles.filter((p) => p.id !== meId && (p.blocked || (p.person_id && former.has(p.person_id)))).map((p) => p.id))
+  if (!gone.size) return data
+  const upcoming = new Set(data.trips.filter((t) => t.ends_on >= today()).map((t) => t.id))
+  return {
+    ...data,
+    votes: data.votes.filter((v) => !gone.has(v.profile_id)),
+    activityVotes: data.activityVotes.filter((v) => !gone.has(v.profile_id) || !upcoming.has(v.trip_id)),
+  }
+}
+
 export function FamilyProvider({ me, children }: { me: Profile; children: ReactNode }) {
   const { refreshProfile } = useAuth()
   const [data, setData] = useState<Data | null>(null)
@@ -73,9 +89,9 @@ export function FamilyProvider({ me, children }: { me: Profile; children: ReactN
 
   const reload = useCallback(async () => {
     const next = await fetchAll()
-    if (next) setData(next)
+    if (next) setData(withoutFormerVotes(next, me.id))
     else setError('Laden mislukt. Controleer je internetverbinding.')
-  }, [])
+  }, [me.id])
 
   useEffect(() => {
     void reload()

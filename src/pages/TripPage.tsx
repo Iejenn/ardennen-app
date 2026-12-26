@@ -9,6 +9,7 @@ import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
 import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
+import { tripPersons } from '../lib/members'
 import { removePhotoFiles } from '../lib/photos'
 import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
@@ -20,7 +21,7 @@ const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', ma
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons, participation, rooms, roomMembers, plans, photos, me, isAdmin, save } = useFamily()
+  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, me, isAdmin, save } = useFamily()
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<Tab>(() => (location.hash === '#agenda' && plans ? 'agenda' : 'people'))
   const [includeMaybe, setIncludeMaybe] = useState(true)
@@ -28,6 +29,7 @@ export default function TripPage() {
 
   if (!trip) return <p className="card">Deze reis bestaat niet (meer). <Link to="/">Naar alle reizen</Link></p>
 
+  const persons = tripPersons(trip, everyone, participation, today()) // zonder wie niet meer meegaat
   const left = countdown(trip.starts_on, trip.ends_on)
   const joining = new Set(
     participation
@@ -86,7 +88,7 @@ export default function TripPage() {
 
       {tab === 'people' && (
         <>
-          <Responses trip={trip} />
+          <Responses trip={trip} persons={persons} />
       <section className="card">
         <h2>Dit hebben we nodig</h2>
         <dl className="stats">
@@ -126,7 +128,7 @@ export default function TripPage() {
               </button>
             )}
             <ul className="tiles">
-              {members.map((p) => <PersonTile key={p.id} trip={trip} person={p} canEdit={isAdmin || h.id === me.household_id} />)}
+              {members.map((p) => <PersonTile key={p.id} trip={trip} person={p} persons={persons} canEdit={isAdmin || h.id === me.household_id} />)}
             </ul>
           </section>
         )
@@ -142,8 +144,8 @@ export default function TripPage() {
 }
 
 // Stand van de aanmeldingen, met wie er nog moet reageren
-function Responses({ trip }: { trip: Trip }) {
-  const { households, persons, participation } = useFamily()
+function Responses({ trip, persons }: { trip: Trip; persons: Person[] }) {
+  const { households, participation } = useFamily()
   const status = new Map(participation.filter((p) => p.trip_id === trip.id).map((p) => [p.person_id, p.status]))
   const total = (s: ParticipationStatus) => persons.filter((p) => status.get(p.id) === s).length
   const tone = (s: ParticipationStatus) => (total(s) ? `status-${s}` : undefined) // een nul blijft neutraal
@@ -178,18 +180,18 @@ function Responses({ trip }: { trip: Trip }) {
   )
 }
 
-function PersonTile({ trip, person, canEdit }: { trip: Trip; person: Person; canEdit: boolean }) {
-  const { households, persons, participation, roomMembers, save } = useFamily()
+function PersonTile({ trip, person, persons, canEdit }: { trip: Trip; person: Person; persons: Person[]; canEdit: boolean }) {
+  const { households, participation, roomMembers, save } = useFamily()
   const [open, setOpen] = useState(false)
   const current = participation.find((p) => p.trip_id === trip.id && p.person_id === person.id)
   const arrives = current?.arrives_on ?? trip.starts_on
   const leaves = current?.leaves_on ?? trip.ends_on
   const joins = current && current.status !== 'no'
   const partly = arrives !== trip.starts_on || leaves !== trip.ends_on
-  const mates = roommates(trip.id, person.id, roomMembers).map((id) => {
+  const mates = roommates(trip.id, person.id, roomMembers).flatMap((id) => {
     const mate = persons.find((p) => p.id === id)
-    if (!mate || mate.household_id === person.household_id) return mate?.name
-    return `${mate.name} (${households.find((h) => h.id === mate.household_id)?.name})`
+    if (!mate) return [] // gaat niet meer mee
+    return mate.household_id === person.household_id ? mate.name : `${mate.name} (${households.find((h) => h.id === mate.household_id)?.name})`
   })
 
   const update = (status: ParticipationStatus, from = arrives, to = leaves) =>
@@ -227,7 +229,7 @@ function PersonTile({ trip, person, canEdit }: { trip: Trip; person: Person; can
             <label>Aankomst<DayPick value={arrives} label={`Aankomst ${person.name}`} from={trip.starts_on} to={addDays(leaves, -1)} onPick={(d) => update(current.status, d, leaves)} /></label>
             <label>Vertrek<DayPick value={leaves} label={`Vertrek ${person.name}`} from={addDays(arrives, 1)} to={trip.ends_on} onPick={(d) => update(current.status, arrives, d)} /></label>
           </div>
-          <RoomShare trip={trip} person={person} />
+          <RoomShare trip={trip} person={person} persons={persons} />
         </li>
       )}
     </>

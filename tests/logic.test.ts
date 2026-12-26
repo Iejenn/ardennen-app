@@ -1,3 +1,6 @@
+import { isFormer, tripHouseholds, tripPersons } from '../src/lib/members.ts'
+import { quizYears, ranking } from '../src/lib/quiz.ts'
+import type { Household, Participation, Person, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
 import { groupSpots, mapItems } from '../src/lib/mapSpots.ts'
@@ -170,11 +173,35 @@ test('kaart: huizen in dezelfde plaats delen een speld, onbekende plaatsen valle
   })
   const items = mapItems(
     [t('oud', 2022, 'Durbuy'), t('vorig', 2025), t('straks', 2027), t('open', 2028), t('vaag', 2020, 'Ardennen')],
-    [h('a', 'vorig', true, 'Manhay'), h('b', 'vorig', false, 'Durbuy'), h('c', 'straks', true, 'Manhay'), h('d', 'open', false, 'Spa')],
+    [h('a', 'vorig', true, 'Stavelot'), h('b', 'vorig', false, 'Durbuy'), h('c', 'straks', true, 'Stavelot'), h('d', 'open', false, 'Spa')],
     '2026-12-26',
   )
   const at = (latitude: number) => ({ latitude, longitude: 5, name: 'x' })
-  const spots = groupSpots(items, new Map([['Manhay', at(1)], ['Durbuy', at(2)], ['Spa', at(3)]]))
+  const spots = groupSpots(items, new Map([['Stavelot', at(1)], ['Durbuy', at(2)], ['Spa', at(3)]]))
   assert.deepEqual(spots.map((s) => [s.place.latitude, s.kind, s.year, s.items.length]).sort(), [[1, 'next', '2027', 2], [2, 'been', '2022', 2], [3, 'option', '2028', 1]])
   assert.equal(items.filter((i) => !i.placeName).length, 1) // 'Ardennen' is geen plaats
+})
+
+test('oud-leden: niet bij nieuwe reizen, wel bij de oude reis waar ze bij waren', () => {
+  const p = (id: string, household_id: string, active?: boolean) => ({ id, household_id, name: id, is_child: false, sleep: 'shared', needs_cot: false, active }) as Person
+  const persons = [p('blijft', 'g1', true), p('ex', 'g1', false), p('oud', 'g2', false), p('zonder-kolom', 'g3')]
+  const t = (id: string, ends_on: string) => ({ id, name: id, starts_on: '2020-01-01', ends_on }) as Trip
+  const went = (trip_id: string, person_id: string, status = 'yes') => ({ trip_id, person_id, status }) as Participation
+  const part = [went('toen', 'ex'), went('toen', 'oud', 'no'), went('straks', 'ex')]
+  const names = (trip: Trip) => tripPersons(trip, persons, part, '2026-01-01').map((x) => x.id)
+  assert.deepEqual(names(t('toen', '2020-01-08')), ['blijft', 'ex', 'zonder-kolom'])
+  assert.deepEqual(names(t('straks', '2027-01-08')), ['blijft', 'zonder-kolom'])
+
+  const households = ['g1', 'g2', 'g3', 'leeg'].map((id) => ({ id, name: id }) as Household)
+  assert.deepEqual(households.filter((h) => isFormer(h, persons)).map((h) => h.id), ['g2'])
+  assert.deepEqual(tripHouseholds(households, persons, []).map((h) => h.id), ['g1', 'g3', 'leeg'])
+  assert.equal(tripHouseholds(households, persons, [], ['g2']).length, 4)
+})
+
+test('fotoquiz: jaren op volgorde en gedeelde plekken', () => {
+  const t = (starts_on: string) => ({ starts_on }) as Trip
+  assert.deepEqual(quizYears([t('2019-10-18'), t('2014-10-17'), t('2019-05-01'), t('2027-10-01')], '2026-12-26'), [2014, 2019])
+  const persons = ['A', 'B', 'C', 'D'].map((name) => ({ id: name, name }) as Person)
+  const s = (person_id: string, points: number) => ({ person_id, points, correct: 1, played: 1 })
+  assert.deepEqual(ranking([s('A', -1), s('C', 3), s('weg', 9), s('B', 3), s('D', 6)], persons).map((x) => `${x.rank}${x.name}`), ['1D', '2B', '2C', '4A'])
 })

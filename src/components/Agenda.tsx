@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useFamily } from '../lib/family'
 import { addDays, daysBetween, formatDay, today } from '../lib/format'
+import { tripHouseholds, tripPersons } from '../lib/members'
 import type { Activity, ActivityLevel, Plan, PlanKind, Trip } from '../lib/types'
 import { describeWeather, fetchForecast, FORECAST_DAYS, weatherPlace, type DayForecast, type Forecast } from '../lib/weather'
 
@@ -187,8 +188,9 @@ function useForecast(trip: Trip, place: string) {
 }
 
 function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[]; editing: Editing; onDone: (savedDay?: string) => void }) {
-  const { households, save } = useFamily()
+  const { households: all, persons, participation, save } = useFamily()
   const { plan } = editing
+  const households = tripHouseholds(all, persons, tripPersons(trip, persons, participation, today()), [plan?.household_id])
   const [kind, setKind] = useState<PlanKind>(editing.kind)
   const [day, setDay] = useState(days.includes(editing.day) ? editing.day : days[0])
   const [title, setTitle] = useState(plan?.title ?? editing.activity?.name ?? '')

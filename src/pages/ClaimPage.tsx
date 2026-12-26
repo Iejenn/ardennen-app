@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useFamily } from '../lib/family'
+import { isActive } from '../lib/members'
 import type { Person } from '../lib/types'
 
 // Eerste scherm na de familiecode: tik op je naam en je zit in het goede gezin
@@ -20,7 +21,7 @@ export default function ClaimPage({ onSkip }: { onSkip: () => void }) {
       <h1>Wie ben jij?</h1>
       <p className="muted">Tik op je naam. Daarna kun je jezelf en je gezin aanmelden.</p>
       {households.map((h) => {
-        const free = persons.filter((p) => p.household_id === h.id && !p.is_child && !claimed.has(p.id))
+        const free = persons.filter((p) => isActive(p) && p.household_id === h.id && !p.is_child && !claimed.has(p.id))
         if (!free.length) return null
         return (
           <section className="card" key={h.id}>

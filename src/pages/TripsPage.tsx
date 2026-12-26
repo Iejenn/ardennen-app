@@ -5,6 +5,7 @@ import TripMap from '../components/TripMap'
 import TripMemory from '../components/TripMemory'
 import { useFamily } from '../lib/family'
 import { count, countdown, daysBetween, formatRange, replyTime, today } from '../lib/format'
+import { tripPersons } from '../lib/members'
 import type { ParticipationStatus, Trip } from '../lib/types'
 
 export default function TripsPage() {
@@ -37,8 +38,9 @@ export default function TripsPage() {
 }
 
 function TripCard({ trip }: { trip: Trip }) {
-  const { me, persons, participation, houses, photos } = useFamily()
-  const own = participation.filter((p) => p.trip_id === trip.id)
+  const { me, persons: everyone, participation, houses, photos } = useFamily()
+  const persons = tripPersons(trip, everyone, participation, today())
+  const own = participation.filter((x) => x.trip_id === trip.id && persons.some((p) => p.id === x.person_id))
   const total = (s: ParticipationStatus) => own.filter((p) => p.status === s).length
   const answered = new Set(own.map((p) => p.person_id))
   const pending = persons.filter((p) => !answered.has(p.id))

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { balances, parseCents, settle } from '../lib/costs'
 import { useFamily } from '../lib/family'
-import { cents } from '../lib/format'
+import { cents, today } from '../lib/format'
+import { tripHouseholds, tripPersons } from '../lib/members'
 import { nightsOf } from '../lib/rooms'
 import type { Expense, ExpenseCategory, Trip } from '../lib/types'
 
@@ -120,7 +121,12 @@ export default function CostList({ trip }: { trip: Trip }) {
 }
 
 function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense; onDone: () => void }) {
-  const { me, households, persons, participation, expenses, expenseShares, save } = useFamily()
+  const { me, households: all, persons: everyone, participation, expenses, expenseShares, save } = useFamily()
+
+  // Wie niet meer meegaat staat er alleen bij als die op deze reis was, of al in deze uitgave staat
+  const persons = tripPersons(trip, everyone, participation, today())
+  const filled = expenseShares.filter((s) => s.expense_id === expense?.id).map((s) => s.household_id)
+  const households = tripHouseholds(all, everyone, persons, [expense?.paid_by, ...filled])
 
   const sharesOf = (id: string) =>
     Object.fromEntries(expenseShares.filter((s) => s.expense_id === id).map((s) => [s.household_id, String(Number(s.shares))]))

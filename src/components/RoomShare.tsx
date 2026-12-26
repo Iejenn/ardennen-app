@@ -11,13 +11,13 @@ const BEDS: { value: Bed; label: string }[] = [
 ]
 
 // "Deelt kamer met": per reis, ook met iemand uit een ander gezin
-export default function RoomShare({ trip, person }: { trip: Trip; person: Person }) {
-  const { households, persons, participation, rooms, roomMembers, save } = useFamily()
+export default function RoomShare({ trip, person, persons }: { trip: Trip; person: Person; persons: Person[] }) {
+  const { households, participation, rooms, roomMembers, save } = useFamily()
   const [withId, setWithId] = useState('')
   const [bed, setBed] = useState<Bed>('double')
   const [busy, setBusy] = useState(false)
 
-  const mates = roommates(trip.id, person.id, roomMembers)
+  const mates = roommates(trip.id, person.id, roomMembers).filter((id) => persons.some((p) => p.id === id))
   const roomId = roomMembers.find((m) => m.trip_id === trip.id && m.person_id === person.id)?.room_id
   const room = mates.length ? rooms.find((r) => r.id === roomId) : undefined
   const notGoing = new Set(participation.filter((p) => p.trip_id === trip.id && p.status === 'no').map((p) => p.person_id))

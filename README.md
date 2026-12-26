@@ -15,7 +15,7 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
    gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
 3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
    een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
-   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql`, `006_house_photo.sql`, `007_read_house_page.sql`, `008_agenda.sql`, `009_rename_facility.sql` en `010_trip_photos.sql` (slaan meteen op).
+   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql`, `006_house_photo.sql`, `007_read_house_page.sql`, `008_agenda.sql`, `009_rename_facility.sql`, `010_trip_photos.sql` en `011_former_members_and_quiz.sql` (slaan meteen op).
 4. **`.github/workflows/pages.yml`:** vul de project-URL en de *publishable* key in (nooit de secret of
    service_role key).
 5. **GitHub → Settings → Pages → Source: GitHub Actions.** Elke push naar `main` zet de app online.
@@ -34,6 +34,10 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
   gestemd, dan tellen alle stemmen. Te weinig kamers, te weinig slaapplekken of geen huisdieren staat er apart bij.
 - **Kosten:** elke uitgave wordt verdeeld in delen per gezin, ook halve. Voor het huis stelt de app 1 deel per
   persoon per nacht voor. Onder "Afrekenen" staat wie wat aan wie betaalt.
+- **Gaat niet meer mee:** zet je bij Gezinnen per persoon of gezin. Oude reizen en kosten blijven staan; bij nieuwe
+  reizen tellen ze niet meer mee. De beheerder kan meteen de toegang tot de app stoppen.
+- **Fotoquiz:** raad het jaar van een foto: goed is 3 punten, fout -1. De database kiest de foto en kijkt na. Elke foto
+  telt één keer per persoon; daarna is het oefenen.
 
 | Rol | Kan |
 |---|---|
@@ -63,7 +67,7 @@ sed 's/^ROLLBACK;/COMMIT;/' supabase/001_schema.sql | psql -d ardennen_test
 psql -d ardennen_test -f supabase/002_reply_and_join.sql
 psql -d ardennen_test -f supabase/003_claim_person.sql -f supabase/004_share_room.sql -f supabase/005_bathrooms.sql
 # 006 heeft lokaal de extensie pgsql-http nodig (op Supabase al aanwezig)
-psql -d ardennen_test -f supabase/006_house_photo.sql -f supabase/007_read_house_page.sql -f supabase/008_agenda.sql -f supabase/009_rename_facility.sql -f supabase/010_trip_photos.sql
+psql -d ardennen_test -f supabase/006_house_photo.sql -f supabase/007_read_house_page.sql -f supabase/008_agenda.sql -f supabase/009_rename_facility.sql -f supabase/010_trip_photos.sql -f supabase/011_former_members_and_quiz.sql
 psql -d ardennen_test -f tests/database.sql   # eindigt met ALLES OK
 ```
 

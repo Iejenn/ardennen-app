@@ -25,6 +25,7 @@ export type Person = {
   is_child: boolean
   sleep: Sleep
   needs_cot: boolean
+  active?: boolean // false = gaat niet meer mee; ontbreekt zolang 011 niet gedraaid is
 }
 
 export type Facility = { id: string; name: string; position: number }

@@ -237,6 +237,54 @@ DO $$ BEGIN ASSERT (SELECT person_id IS NULL FROM public.profiles WHERE username
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
 SELECT pg_temp.expect('sluit aan', public.join_household(:'hb'), 'ok');
 
+-- 011: gaat niet meer mee, en de fotoquiz
+SELECT pg_temp.expect('eigen gezin zonder beheerder: toegang', public.set_persons_active(ARRAY[:'pb2']::uuid[], false, false), 'not_allowed');
+SELECT pg_temp.expect('oud-lid', public.set_persons_active(ARRAY[:'pb2']::uuid[], false), 'ok');
+SELECT pg_temp.expect('onbekende persoon', public.set_persons_active(ARRAY[gen_random_uuid()], false), 'not_found');
+SELECT pg_temp.expect('quiz zonder persoon', public.start_quiz(), 'no_person');
+SELECT pg_temp.expect('claim voor quiz', public.claim_person(:'pb2'), 'ok');
+SELECT pg_temp.expect('quiz zonder foto', public.start_quiz(), 'no_photos');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT public.save_household(NULL,'Ander')->>'id' AS hc \gset
+SELECT public.save_person(NULL,:'hc','C1',false,'shared')->>'id' AS pc \gset
+SELECT public.save_trip(NULL,'Oud 1','2015-05-01','2015-05-08')->>'id' AS t1 \gset
+SELECT public.save_trip(NULL,'Oud 2','2016-05-01','2016-05-08')->>'id' AS t2 \gset
+SELECT public.save_trip(NULL,'Straks','2090-05-01','2090-05-08')->>'id' AS t3 \gset
+SELECT pg_temp.expect('gezin aanmelden', public.set_household_participation(:'t1',:'hb','yes'), 'ok');
+RESET ROLE;
+DO $$ BEGIN ASSERT NOT EXISTS (SELECT 1 FROM public.participation x JOIN public.persons p ON p.id = x.person_id WHERE NOT p.active), 'oud-lid niet aangemeld'; END $$;
+INSERT INTO public.trip_photos (id, trip_id) VALUES (gen_random_uuid(), :'t1'), (gen_random_uuid(), :'t2'), (gen_random_uuid(), :'t3');
+SET ROLE authenticated;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('ander gezin uitzetten', public.set_persons_active(ARRAY[:'pc', :'pb2']::uuid[], false), 'not_allowed');
+SELECT public.start_quiz()->>'round_id' AS r1 \gset
+DO $$ DECLARE q jsonb; y int; first jsonb := public.start_quiz(); BEGIN
+  BEGIN PERFORM * FROM public.quiz_rounds; RAISE EXCEPTION 'antwoorden leesbaar'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  ASSERT first = public.start_quiz(), 'verversen geeft dezelfde vraag';
+  SELECT extract(year FROM t.starts_on) INTO y FROM public.trip_photos f JOIN public.trips t ON t.id = f.trip_id WHERE f.id = (first->>'photo_id')::uuid;
+  q := public.answer_quiz((first->>'round_id')::uuid, y);
+  ASSERT (q->>'points')::int = 3 AND (q->>'correct')::boolean, 'goed = 3';
+  ASSERT public.answer_quiz((first->>'round_id')::uuid, y)->>'reason' = 'not_found', 'niet twee keer';
+  q := public.start_quiz();
+  ASSERT q->>'photo_id' <> first->>'photo_id' AND (q->>'counts')::boolean, 'andere foto, niet van de toekomstige reis';
+  ASSERT (public.answer_quiz((q->>'round_id')::uuid, 1900)->>'points')::int = -1, 'fout = -1';
+  q := public.start_quiz((q->>'photo_id')::uuid);
+  ASSERT NOT (q->>'counts')::boolean AND q->>'photo_id' = first->>'photo_id', 'daarna oefenen, niet dezelfde foto';
+  ASSERT (public.answer_quiz((q->>'round_id')::uuid, y)->>'points')::int = 0, 'oefenen = 0';
+  ASSERT public.quiz_scores()->'scores'->0->>'points' = '2' AND public.quiz_scores()->'scores'->0->>'played' = '2', 'stand 3-1';
+END $$;
+SELECT public.start_quiz()->>'round_id' AS r2 \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('andermans vraag', public.answer_quiz(:'r2', 2015), 'not_found');
+SELECT pg_temp.expect('toegang stoppen', public.set_persons_active(ARRAY[:'pb2']::uuid[], false, false), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('geblokkeerd speelt', public.start_quiz(), 'not_allowed');
+SELECT pg_temp.expect('geblokkeerd ziet stand', public.quiz_scores(), 'not_allowed');
+SELECT pg_temp.expect('zet zichzelf terug', public.set_persons_active(ARRAY[:'pb2']::uuid[], true), 'not_allowed');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('weer mee', public.set_persons_active(ARRAY[:'pb2']::uuid[], true, true), 'ok');
+DO $$ BEGIN ASSERT (SELECT NOT blocked AND role = 'familielid' FROM public.profiles WHERE username = 'gast1'), 'weer toegang'; END $$;
+
 -- Zonder account: helemaal niets
 RESET ROLE; SET ROLE anon;
 DO $$ BEGIN

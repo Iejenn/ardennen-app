@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { FormerMembers, removeText, StopForm } from '../components/FormerMembers'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
+import { isActive, isFormer } from '../lib/members'
 import { householdNeeds } from '../lib/rooms'
 import type { Household, Person, Sleep } from '../lib/types'
 
@@ -9,11 +11,14 @@ const SLEEP_LABELS = {
   child: { shared: 'Bij de ouders op de kamer', kids: 'Op de kinderkamer', own: 'Eigen kamer' },
 }
 
+// Zolang 011 niet gedraaid is bestaat de kolom nog niet; dan de knop ook niet tonen
+const canStop = (people: Person[]) => people.some((p) => p.active)
+
 export default function HouseholdsPage() {
-  const { me, households, isAdmin } = useFamily()
+  const { me, households, persons, isAdmin } = useFamily()
   const [adding, setAdding] = useState(false)
   const own = households.filter((h) => h.id === me.household_id)
-  const others = households.filter((h) => h.id !== me.household_id)
+  const others = households.filter((h) => h.id !== me.household_id && !isFormer(h, persons))
 
   return (
     <>
@@ -35,13 +40,15 @@ export default function HouseholdsPage() {
       )}
       {adding && <HouseholdForm onDone={() => setAdding(false)} />}
       {[...own, ...others].map((h) => <HouseholdCard key={h.id} household={h} />)}
+      <FormerMembers />
     </>
   )
 }
 
 // Heeft je partner het gezin al aangemaakt, dan sluit je je daar zelf bij aan
 function JoinHousehold() {
-  const { households, persons, save } = useFamily()
+  const { households: all, persons, save } = useFamily()
+  const households = all.filter((h) => !isFormer(h, persons))
   const [id, setId] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -60,7 +67,7 @@ function JoinHousehold() {
         <select value={id} onChange={(e) => setId(e.target.value)} required>
           <option value="">Kies een gezin</option>
           {households.map((h) => {
-            const names = persons.filter((p) => p.household_id === h.id).map((p) => p.name).join(', ')
+            const names = persons.filter((p) => p.household_id === h.id && isActive(p)).map((p) => p.name).join(', ')
             return <option key={h.id} value={h.id}>{h.name}{names && ` (${names})`}</option>
           })}
         </select>
@@ -71,7 +78,9 @@ function JoinHousehold() {
 }
 
 function HouseholdForm({ household, onDone }: { household?: Household; onDone?: () => void }) {
-  const { isAdmin, save } = useFamily()
+  const { isAdmin, persons, save } = useFamily()
+  const members = persons.filter((p) => p.household_id === household?.id && isActive(p))
+  const [stopping, setStopping] = useState(false)
   const [name, setName] = useState(household?.name ?? '')
   const [pets, setPets] = useState(household?.pets ?? 0)
   const [notes, setNotes] = useState(household?.notes ?? '')
@@ -85,6 +94,7 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
     if (result.ok) onDone?.()
   }
 
+  if (household && stopping) return <section className="card"><StopForm people={members} name={household.name} onDone={() => { setStopping(false); onDone?.() }} /></section>
   return (
     <form className="card form" onSubmit={submit}>
       <div className="grid-2">
@@ -95,11 +105,12 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
       <div className="actions">
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>
         {onDone && <button type="button" className="btn" onClick={onDone}>Annuleren</button>}
+        {canStop(members) && <button type="button" className="btn" onClick={() => setStopping(true)}>Gaat niet meer mee</button>}
         {household && isAdmin && (
           <button
             type="button"
             className="btn btn-danger"
-            onClick={() => confirm(`${household.name} met alle personen en aanmeldingen verwijderen?`) && void save('delete_household', { p_id: household.id })}
+            onClick={() => confirm(`${household.name} met alle personen helemaal verwijderen? Ze verdwijnen dan ook uit alle oude reizen. Dit kan niet terug.`) && void save('delete_household', { p_id: household.id })}
           >
             Verwijderen
           </button>
@@ -113,7 +124,7 @@ function HouseholdCard({ household }: { household: Household }) {
   const { me, persons, profiles, isAdmin, save } = useFamily()
   const claimed = new Set(profiles.map((p) => p.person_id))
   const [editing, setEditing] = useState<string | null>(null) // 'household', 'new' of een persoon-id
-  const members = persons.filter((p) => p.household_id === household.id)
+  const members = persons.filter((p) => p.household_id === household.id && isActive(p))
   const canEdit = isAdmin || household.id === me.household_id
   const needs = householdNeeds(members)
   const close = () => setEditing(null)
@@ -169,6 +180,7 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
   const [isChild, setIsChild] = useState(person?.is_child ?? false)
   const [sleep, setSleep] = useState<Sleep>(person?.sleep ?? 'shared')
   const [cot, setCot] = useState(person?.needs_cot ?? false)
+  const [stopping, setStopping] = useState(false)
   const [busy, setBusy] = useState(false)
 
   function changeKind(child: boolean) {
@@ -190,6 +202,7 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
     if (result.ok) onDone()
   }
 
+  if (person && stopping) return <StopForm people={[person]} name={person.name} onDone={onDone} />
   return (
     <form className="form subform" onSubmit={submit}>
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
@@ -216,11 +229,12 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
       <div className="actions">
         <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
         <button type="button" className="btn btn-small" onClick={onDone}>Annuleren</button>
+        {person && canStop([person]) && <button type="button" className="btn btn-small" onClick={() => setStopping(true)}>Gaat niet meer mee</button>}
         {person && (
           <button
             type="button"
             className="btn btn-small btn-danger"
-            onClick={() => confirm(`${person.name} verwijderen?`) && void save('delete_person', { p_id: person.id })}
+            onClick={() => confirm(removeText(person.name)) && void save('delete_person', { p_id: person.id })}
           >
             Verwijderen
           </button>

@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import Confetti from '../components/Confetti'
+import YearPicker from '../components/YearPicker'
+import { useFamily } from '../lib/family'
+import { today } from '../lib/format'
+import { isActive } from '../lib/members'
+import { photoLinks, photoPaths } from '../lib/photos'
+import { quizYears, ranking, type QuizScore } from '../lib/quiz'
+import { reasonText, rpc } from '../lib/supabase'
+
+type Round = { round_id: string; photo_id: string; counts: boolean }
+type Result = { correct: boolean; year: number; trip: string; points: number }
+
+// Elke foto ligt net wat anders op tafel: -3 tot 3 graden, vast per vraag
+const tilt = (id?: string) => (id ? (parseInt(id.slice(0, 2), 16) % 7) - 3 : -2)
+
+// Raad in welk jaar een foto is gemaakt. De server kiest de foto, kijkt na en telt de punten.
+export default function QuizPage() {
+  const { me, trips, persons, photos, reload } = useFamily()
+  const years = quizYears(trips, today())
+  const [round, setRound] = useState<Round | null>(null)
+  const [result, setResult] = useState<Result | null>(null)
+  const [url, setUrl] = useState<string>()
+  const [year, setYear] = useState(() => years[Math.floor(years.length / 2)])
+  const [scores, setScores] = useState<QuizScore[] | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const asked = useRef(false)
+
+  const loadScores = useCallback(async () => {
+    const r = await rpc('quiz_scores')
+    if (r.ok) setScores(r.scores as QuizScore[])
+    return r.ok
+  }, [])
+
+  const next = useCallback(async (previous?: string) => {
+    setBusy(true)
+    const r = await rpc('start_quiz', previous ? { p_previous: previous } : {})
+    setBusy(false)
+    if (!r.ok) return setProblem(r.reason ?? 'error')
+    setProblem(null)
+    setResult(null)
+    setUrl(undefined)
+    setRound(r as unknown as Round)
+  }, [])
+
+  useEffect(() => {
+    if (asked.current) return
+    asked.current = true
+    void loadScores()
+    if (me.person_id) void next()
+  }, [loadScores, next, me.person_id])
+
+  const photo = photos?.find((p) => p.id === round?.photo_id)
+  useEffect(() => {
+    if (!round) return
+    if (!photo) { void reload(); return } // net door een ander geplaatst
+    let current = true
+    void photoLinks([photo]).then((links) => { if (current) setUrl(links.get(photoPaths(photo).large)) })
+    return () => { current = false }
+    // Alleen op id: na elke keer laden zijn het nieuwe objecten met dezelfde inhoud
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [round?.round_id, photo?.id])
+
+  async function answer() {
+    if (!round) return
+    setBusy(true)
+    const r = await rpc('answer_quiz', { p_round_id: round.round_id, p_year: year })
+    setBusy(false)
+    if (!r.ok) {
+      // Op een ander toestel al beantwoord, of de foto is intussen verwijderd
+      if (r.reason === 'not_found') return next(round.photo_id)
+      return setProblem(r.reason ?? 'error')
+    }
+    setResult(r as unknown as Result)
+    setYear(r.year as number)
+    void loadScores()
+  }
+
+  const list = ranking(scores ?? [], persons.filter(isActive))
+
+  return (
+    <>
+      <h1>Fotoquiz</h1>
+      {!me.person_id ? (
+        <p className="notice">
+          Om mee te spelen moet de app weten wie je bent. Ga naar <Link to="/gezinnen">Gezinnen</Link> en tik bij je naam op “Dit ben ik”.
+        </p>
+      ) : problem === 'no_photos' ? (
+        <p className="card">Er zijn nog te weinig foto's. Zet bij minstens twee oude reizen uit verschillende jaren foto's, dan kunnen we spelen. <Link to="/">Naar de reizen</Link></p>
+      ) : problem ? (
+        <div className="card">
+          <p>{problem === 'error' ? 'De quiz kan nu niet laden. Controleer je internet. Blijft dit staan? Vraag het de beheerder.' : reasonText(problem)}</p>
+          <button className="btn btn-small" onClick={() => (round && !result ? setProblem(null) : void next())}>Opnieuw proberen</button>
+        </div>
+      ) : (
+        <section className="card quiz">
+          <h2>In welk jaar was dit?</h2>
+          {/* Vaste hoogte, met en zonder foto, zodat de knoppen niet verspringen */}
+          <div className="polaroid-table">
+            <div key={round?.round_id} className="polaroid-stack" style={{ rotate: `${tilt(round?.round_id)}deg` }}>
+              <figure className="polaroid">
+                {url ? <img src={url} alt="Foto van een van onze reizen" /> : <div className="polaroid-empty" />}
+                <figcaption>{result ? result.year : `${year}?`}</figcaption>
+                {result && <span className={`stamp ${result.correct ? 'is-good' : 'is-wrong'}`} aria-hidden="true">{result.correct ? 'Goed!' : 'Mis!'}</span>}
+              </figure>
+            </div>
+          </div>
+          <YearPicker years={years} value={year} onChange={setYear} disabled={result !== null} />
+          {result ? (
+            <>
+              {result.correct && <Confetti />}
+              <p className="quiz-result" role="status">
+                {result.correct ? 'Goed!' : `Helaas, het was ${result.year}.`}
+                {round?.counts && ` ${result.points > 0 ? '+3 punten' : '−1 punt'}`}
+              </p>
+              <p className="small">{result.trip}</p>
+              <button className="btn btn-sun" disabled={busy} onClick={() => void next(round?.photo_id)}>Volgende foto</button>
+            </>
+          ) : (
+            <>
+              <button className="btn btn-sun" disabled={busy || !round || !url} onClick={() => void answer()}>Het was in {year}</button>
+              <p className="small">
+                {round && !round.counts ? 'Je hebt alle foto\'s al gehad. Dit is oefenen, zonder punten.' : 'Goed is 3 punten, fout kost 1 punt.'}
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
+      {scores && (
+        <section className="card">
+          <h2>Ranglijst</h2>
+          {!list.length && <p className="muted">Nog niemand heeft gespeeld.</p>}
+          <ol className="ranking">
+            {list.map((s) => (
+              <li key={s.person_id} className={s.person_id === me.person_id ? 'is-me' : undefined}>
+                <span className="rank" aria-label={`Plek ${s.rank}`}>{['🥇', '🥈', '🥉'][s.rank - 1] ?? s.rank}</span>
+                <span><strong>{s.name}</strong> <span className="muted small">{s.correct} van {s.played} goed</span></span>
+                <strong className="amount">{s.points}</strong>
+              </li>
+            ))}
+          </ol>
+          <p className="muted small">Elke foto telt één keer. Nieuwe foto's bij een reis zijn dus nieuwe punten.</p>
+        </section>
+      )}
+    </>
+  )
+}

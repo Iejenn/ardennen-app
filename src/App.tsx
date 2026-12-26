@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import BottomBar from './components/BottomBar'
 import Layout from './components/Layout'
 import LoadingScreen from './components/LoadingScreen'
 import { useAuth } from './lib/auth'
 import { FamilyProvider, useFamily } from './lib/family'
+import { isActive } from './lib/members'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import ActivitiesPage from './pages/ActivitiesPage'
 import AdminPage from './pages/AdminPage'
@@ -13,11 +15,12 @@ import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import OfflinePage from './pages/OfflinePage'
+import QuizPage from './pages/QuizPage'
 import TripPage from './pages/TripPage'
 import TripsPage from './pages/TripsPage'
 import WishesPage from './pages/WishesPage'
 
-const PATHS = ['/', '/reis/:id', '/wensen', '/uitjes', '/gezinnen', '/beheer']
+const PATHS = ['/', '/reis/:id', '/wensen', '/uitjes', '/gezinnen', '/fotoquiz', '/beheer']
 
 function Message({ title, text, logout }: { title: string; text: string; logout?: boolean }) {
   return (
@@ -37,7 +40,7 @@ function Home() {
   const [skipped, setSkipped] = useState(() => sessionStorage.getItem('claim-skipped') === '1')
   const navigate = useNavigate()
   const claimed = new Set(profiles.map((p) => p.person_id))
-  const canClaim = !me.household_id && persons.some((p) => !p.is_child && !claimed.has(p.id))
+  const canClaim = !me.household_id && persons.some((p) => isActive(p) && !p.is_child && !claimed.has(p.id))
   if (!canClaim || skipped) return <TripsPage />
   return (
     <ClaimPage
@@ -76,11 +79,13 @@ export default function App() {
           <Route path="/reis/:id" element={<TripPage />} />
           <Route path="/wensen" element={<WishesPage />} />
           <Route path="/uitjes" element={<ActivitiesPage />} />
+          <Route path="/fotoquiz" element={<QuizPage />} />
           <Route path="/gezinnen" element={<HouseholdsPage />} />
           {/* Alleen weergave; de echte rechtencontrole zit in de database */}
           {profile.role === 'beheerder' && <Route path="/beheer" element={<AdminPage />} />}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        <BottomBar />
       </FamilyProvider>
     </Layout>
   )
