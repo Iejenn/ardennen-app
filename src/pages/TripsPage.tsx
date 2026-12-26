@@ -19,8 +19,7 @@ export default function TripsPage() {
       </div>
       {!me.household_id && (
         <p className="notice">
-          Je hoort nog niet bij een gezin. <Link to="/gezinnen">Maak je gezin aan</Link>, of vraag de beheerder om je te
-          koppelen als je partner dat al deed.
+          Je hoort nog niet bij een gezin. <Link to="/gezinnen">Kies of maak je gezin</Link>, dan kun je je aanmelden.
         </p>
       )}
       {adding && <TripForm onDone={() => setAdding(false)} />}
@@ -35,10 +34,13 @@ export default function TripsPage() {
 }
 
 function TripCard({ trip }: { trip: Trip }) {
-  const { participation, houses } = useFamily()
+  const { me, persons, participation, houses } = useFamily()
   const own = participation.filter((p) => p.trip_id === trip.id)
   const yes = own.filter((p) => p.status === 'yes').length
   const maybe = own.filter((p) => p.status === 'maybe').length
+  const answered = new Set(own.map((p) => p.person_id))
+  const waiting =
+    trip.ends_on >= today() && persons.some((p) => p.household_id === me.household_id && !answered.has(p.id))
   const chosen = houses.find((h) => h.trip_id === trip.id && h.chosen)
 
   return (
@@ -49,6 +51,7 @@ function TripCard({ trip }: { trip: Trip }) {
         {count(yes, 'persoon gaat', 'personen gaan')} mee{maybe > 0 && `, ${maybe} misschien`}
         {chosen && ` · ${chosen.name}`}
       </p>
+      {waiting && <p className="badge badge-warn">Jullie hebben nog niet alles ingevuld</p>}
     </Link>
   )
 }

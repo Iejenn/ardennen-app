@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, parseCents, settle } from '../src/lib/costs.ts'
+import { parseHouse } from '../src/lib/houseImport.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
 import { householdNeeds, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
 
@@ -76,4 +77,16 @@ test('bedragen lezen zoals Nederlanders ze typen', () => {
 test('overnachtingen: korter blijven telt minder, misschien telt niet', () => {
   const p = [joins('a'), joins('b', { arrives_on: '2027-03-28' }), joins('c', { status: 'maybe' })]
   assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => nightsOf(trip, id, p)), [4, 2, 0, 0])
+})
+
+test('huis uit link of tekst halen', () => {
+  const f = ['Sauna', 'Jacuzzi', 'Zwembad', 'Bar'].map((name, i) => ({ id: name, name, position: i }))
+  const link = 'https://www.ardennes-etape.nl/vakantiehuizen-ardennen/La-Roche-En-Ardenne/Luxe-villa-Sauna-Jacuzzi-123456-01/Week-0_9-20271016.html'
+  const a = parseHouse(link, f)
+  assert.deepEqual([a.url, a.name, a.facilityIds, a.sleeps], [link, 'Luxe villa La Roche En Ardenne', ['Sauna', 'Jacuzzi'], ''])
+
+  const b = parseHouse('Vakantiehuis Test voor 20 personen, 7 slaapkamers, barbecue, sauna, geen jacuzzi. Huisdieren toegestaan https://voorbeeld.nl/x', f)
+  assert.deepEqual([b.name, b.sleeps, b.bedrooms, b.petsAllowed, b.facilityIds], ['Vakantiehuis Test voor 20 personen', '20', '7', true, ['Sauna']])
+  assert.equal(parseHouse('huisdieren niet toegestaan', f).petsAllowed, false)
+  assert.equal(parseHouse('https://x.nl/%E0%A4%A', f).url, 'https://x.nl/%E0%A4%A') // kapotte link crasht niet
 })

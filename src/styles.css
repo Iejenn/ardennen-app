@@ -120,6 +120,7 @@ summary { cursor: pointer; color: var(--accent); padding: 6px 0; }
 .stats dd { margin: 0; font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .badge { font-size: 0.8rem; font-weight: 600; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--border); }
 .badge-good { background: var(--good); border-color: var(--good); color: #fff; }
+.badge-warn { width: fit-content; border-color: var(--danger); color: var(--danger); }
 .house.is-chosen { border-color: var(--accent); }
 .score { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .score strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }

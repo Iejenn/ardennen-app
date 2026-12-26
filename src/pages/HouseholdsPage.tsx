@@ -25,13 +25,48 @@ export default function HouseholdsPage() {
       </div>
       {!own.length && (
         <>
-          <p className="muted">Maak je eigen gezin aan. Een stel of iemand alleen telt ook als gezin.</p>
+          {households.length > 0 && <JoinHousehold />}
+          <p className="muted">
+            {households.length > 0 ? 'Staat je gezin er niet bij? Maak het dan aan.' : 'Maak je eigen gezin aan.'} Een stel of
+            iemand alleen telt ook als gezin.
+          </p>
           <HouseholdForm />
         </>
       )}
       {adding && <HouseholdForm onDone={() => setAdding(false)} />}
       {[...own, ...others].map((h) => <HouseholdCard key={h.id} household={h} />)}
     </>
+  )
+}
+
+// Heeft je partner het gezin al aangemaakt, dan sluit je je daar zelf bij aan
+function JoinHousehold() {
+  const { households, persons, save } = useFamily()
+  const [id, setId] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    await save('join_household', { p_household_id: id })
+    setBusy(false)
+  }
+
+  return (
+    <form className="card form" onSubmit={submit}>
+      <h2>Bij welk gezin hoor je?</h2>
+      <label>
+        Gezin
+        <select value={id} onChange={(e) => setId(e.target.value)} required>
+          <option value="">Kies een gezin</option>
+          {households.map((h) => {
+            const names = persons.filter((p) => p.household_id === h.id).map((p) => p.name).join(', ')
+            return <option key={h.id} value={h.id}>{h.name}{names && ` (${names})`}</option>
+          })}
+        </select>
+      </label>
+      <button className="btn btn-primary" disabled={busy}>Hier hoor ik bij</button>
+    </form>
   )
 }
 

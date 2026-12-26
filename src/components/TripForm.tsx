@@ -8,6 +8,7 @@ export default function TripForm({ trip, onDone }: { trip?: Trip; onDone: () => 
   const [destination, setDestination] = useState(trip?.destination ?? '')
   const [from, setFrom] = useState(trip?.starts_on ?? '')
   const [to, setTo] = useState(trip?.ends_on ?? '')
+  const [replyBy, setReplyBy] = useState(trip?.reply_by ?? '')
   const [notes, setNotes] = useState(trip?.notes ?? '')
   const [busy, setBusy] = useState(false)
 
@@ -16,6 +17,7 @@ export default function TripForm({ trip, onDone }: { trip?: Trip; onDone: () => 
     setBusy(true)
     const result = await save('save_trip', {
       p_id: trip?.id ?? null, p_name: name, p_starts_on: from, p_ends_on: to, p_destination: destination, p_notes: notes,
+      p_reply_by: replyBy || null,
     })
     setBusy(false)
     if (result.ok) onDone()
@@ -30,6 +32,7 @@ export default function TripForm({ trip, onDone }: { trip?: Trip; onDone: () => 
         <label>Aankomst<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required /></label>
         <label>Vertrek<input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required /></label>
       </div>
+      <label>Uiterlijk reageren (mag leeg)<input type="date" value={replyBy} max={from} onChange={(e) => setReplyBy(e.target.value)} /></label>
       <label>Opmerkingen<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={3} /></label>
       <div className="actions">
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>

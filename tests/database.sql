@@ -47,6 +47,9 @@ SELECT pg_temp.expect('tweede gezin', public.save_household(NULL,'Nog een'), 'al
 SELECT public.save_person(NULL,:'ha','Persoon A',false,'shared')->>'id' AS pa \gset
 SELECT pg_temp.expect('volwassene op kinderkamer', public.save_person(NULL,:'ha','Y',false,'kids'), 'invalid_input');
 SELECT pg_temp.expect('meedoen', public.set_participation(:'trip',:'pa','yes','2027-05-03','2027-05-08'), 'ok');
+SELECT pg_temp.expect('heel gezin', public.set_household_participation(:'trip',:'ha','yes'), 'ok');
+SELECT pg_temp.expect('heel gezin, foute status', public.set_household_participation(:'trip',:'ha','x'), 'invalid_input');
+DO $$ BEGIN ASSERT (SELECT arrives_on FROM public.participation) = '2027-05-03', 'eigen dagen blijven staan'; END $$;
 SELECT pg_temp.expect('buiten reis', public.set_participation(:'trip',:'pa','yes','2027-04-01'), 'invalid_dates');
 SELECT id AS fac FROM public.facilities WHERE name = 'Sauna' \gset
 SELECT pg_temp.expect('stem', public.set_vote(:'fac','must'), 'ok');
@@ -71,9 +74,11 @@ SELECT pg_temp.expect('persoon van ander', public.delete_person(:'pa'), 'not_all
 SELECT pg_temp.expect('aanmelding van ander', public.set_participation(:'trip',:'pa','no'), 'not_allowed');
 SELECT pg_temp.expect('huis van ander', public.save_house(:'house',:'trip','Hack',1,1), 'not_allowed');
 SELECT pg_temp.expect('huis van ander weg', public.delete_house(:'house'), 'not_allowed');
+SELECT pg_temp.expect('gezin aanmelden van ander', public.set_household_participation(:'trip',:'ha','no'), 'not_allowed');
 SELECT pg_temp.expect('uitgave van ander', public.save_expense(:'cost',:'trip','other','Hack',1,:'ha',jsonb_build_object(:'ha',1)), 'not_allowed');
 SELECT pg_temp.expect('uitgave van ander weg', public.delete_expense(:'cost'), 'not_allowed');
 SELECT public.save_household(NULL,'Gezin B')->>'id' AS hb \gset
+SELECT pg_temp.expect('wisselen van gezin', public.join_household(:'ha'), 'already_has_household');
 SELECT pg_temp.expect('persoon kapen', public.save_person(:'pa',:'hb','Hack',false,'own'), 'not_found');
 
 -- Beheerder kiest, verschuift de reis en blokkeert B
@@ -81,7 +86,8 @@ SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
 SELECT pg_temp.expect('kies huis', public.choose_house(:'house',true), 'ok');
 SELECT pg_temp.expect('nogmaals', public.choose_house(:'house',true), 'ok');
 SELECT pg_temp.expect('gezin met uitgaven weg', public.delete_household(:'ha'), 'has_expenses');
-SELECT pg_temp.expect('verschuif', public.save_trip(:'trip','Test','2027-06-01','2027-06-08'), 'ok');
+SELECT pg_temp.expect('reageerdatum na start', public.save_trip(:'trip','Test','2027-06-01','2027-06-08',NULL,NULL,'2027-06-02'), 'invalid_input');
+SELECT pg_temp.expect('verschuif', public.save_trip(:'trip','Test','2027-06-01','2027-06-08',NULL,NULL,'2027-04-01'), 'ok');
 DO $$ BEGIN
   ASSERT (SELECT arrives_on IS NULL FROM public.participation), 'oude datums gewist';
   ASSERT (SELECT count(*) FROM public.houses WHERE chosen) = 1, 'huis gekozen';
@@ -91,6 +97,13 @@ SELECT pg_temp.expect('gezin nu wel weg', public.delete_household(:'ha'), 'ok');
 SELECT pg_temp.expect('blokkeer', public.admin_update_user('00000000-0000-0000-0000-000000000003','gast',true,NULL), 'ok');
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000003');
 SELECT pg_temp.expect('geblokkeerd terug', public.join_family(:'code'), 'not_allowed');
+
+-- Gast mag niet aansluiten, lid zonder gezin wel
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('gast sluit aan', public.join_household(:'hb'), 'not_allowed');
+SELECT pg_temp.expect('join', public.join_family(:'code'), 'ok');
+SELECT pg_temp.expect('onbekend gezin', public.join_household(gen_random_uuid()), 'not_found');
+SELECT pg_temp.expect('sluit aan', public.join_household(:'hb'), 'ok');
 
 -- Zonder account: helemaal niets
 RESET ROLE; SET ROLE anon;

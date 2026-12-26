@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useFamily } from '../lib/family'
 import { count, euro } from '../lib/format'
+import { parseHouse } from '../lib/houseImport'
 import { facilityScores, rateHouse } from '../lib/rating'
 import { peakNeeds, type Needs } from '../lib/rooms'
 import type { House, Trip } from '../lib/types'
@@ -96,6 +97,20 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
     () => new Set(houseFacilities.filter((x) => x.house_id === house?.id).map((x) => x.facility_id)),
   )
   const [busy, setBusy] = useState(false)
+  const [pasted, setPasted] = useState('')
+  const [imported, setImported] = useState(false)
+
+  // Vult alleen aan wat gevonden is; wat je zelf al invulde blijft staan
+  function fillIn() {
+    const found = parseHouse(pasted, facilities)
+    if (found.url) setUrl(found.url)
+    if (found.name && !name) setName(found.name)
+    if (found.bedrooms) setBedrooms(found.bedrooms)
+    if (found.sleeps) setSleeps(found.sleeps)
+    if (found.petsAllowed) setPetsAllowed(true)
+    setSelected(new Set([...selected, ...found.facilityIds]))
+    setImported(true)
+  }
 
   function toggle(id: string) {
     const next = new Set(selected)
@@ -118,6 +133,16 @@ function HouseForm({ trip, house, onDone }: { trip: Trip; house?: House; onDone:
   return (
     <form className="card form" onSubmit={submit}>
       <h3>{house ? 'Huis aanpassen' : 'Huis toevoegen'}</h3>
+      {!house && (
+        <div className="form subform">
+          <label>
+            Plak de link of tekst van de huizensite
+            <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={3} placeholder="https://" />
+          </label>
+          <button type="button" className="btn btn-small" disabled={!pasted.trim()} onClick={fillIn}>Vul in wat bekend is</button>
+          {imported && <p className="small" role="status">Ingevuld wat erin stond. Controleer het hieronder en vul de rest zelf aan.</p>}
+        </div>
+      )}
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
       <label>Link naar het huis<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
       <div className="grid-3">

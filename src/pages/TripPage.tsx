@@ -5,7 +5,7 @@ import HouseList from '../components/HouseList'
 import Segmented from '../components/Segmented'
 import TripForm from '../components/TripForm'
 import { useFamily } from '../lib/family'
-import { count, formatDay, formatRange } from '../lib/format'
+import { count, formatDay, formatRange, today } from '../lib/format'
 import { peakNeeds } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
@@ -29,6 +29,7 @@ export default function TripPage() {
       .filter((p) => p.trip_id === trip.id && (p.status === 'yes' || (includeMaybe && p.status === 'maybe')))
       .map((p) => p.person_id),
   )
+  const going = new Set(participation.filter((p) => p.trip_id === trip.id && p.status === 'yes').map((p) => p.person_id))
   const joiningHouseholds = households.filter((h) => persons.some((p) => p.household_id === h.id && joining.has(p.id)))
   const needs = peakNeeds(trip, persons, participation, includeMaybe)
   const pets = joiningHouseholds.reduce((sum, h) => sum + h.pets, 0)
@@ -69,6 +70,7 @@ export default function TripPage() {
 
       {tab === 'people' && (
         <>
+          <Responses trip={trip} />
       <section className="card">
         <h2>Dit hebben we nodig</h2>
         <dl className="stats">
@@ -97,6 +99,14 @@ export default function TripPage() {
               <h3>{h.name}</h3>
               {needed > 0 && <span className="badge">{count(needed, 'kamer', 'kamers')}</span>}
             </div>
+            {(isAdmin || h.id === me.household_id) && members.length > 1 && !members.every((p) => going.has(p.id)) && (
+              <button
+                className="btn btn-primary btn-small"
+                onClick={() => void save('set_household_participation', { p_trip_id: trip.id, p_household_id: h.id, p_status: 'yes' })}
+              >
+                Iedereen gaat mee
+              </button>
+            )}
             <ul className="rows">
               {members.map((p) => <PersonRow key={p.id} trip={trip} person={p} canEdit={isAdmin || h.id === me.household_id} />)}
             </ul>
@@ -108,6 +118,37 @@ export default function TripPage() {
       {tab === 'houses' && <HouseList trip={trip} needs={needs} pets={pets} householdIds={new Set(joiningHouseholds.map((h) => h.id))} />}
       {tab === 'costs' && <CostList trip={trip} />}
     </>
+  )
+}
+
+// Stand van de aanmeldingen, met wie er nog moet reageren
+function Responses({ trip }: { trip: Trip }) {
+  const { households, persons, participation } = useFamily()
+  const status = new Map(participation.filter((p) => p.trip_id === trip.id).map((p) => [p.person_id, p.status]))
+  const total = (s: ParticipationStatus) => persons.filter((p) => status.get(p.id) === s).length
+  const pending = persons.filter((p) => !status.has(p.id))
+  if (!persons.length) return null
+
+  return (
+    <section className="card">
+      <h2>Aanmeldingen</h2>
+      <p><strong>{total('yes')}</strong> ja, <strong>{total('maybe')}</strong> misschien, <strong>{total('no')}</strong> nee, <strong>{pending.length}</strong> nog niets ingevuld</p>
+      {pending.length === 0 && <p className="muted">Iedereen heeft gereageerd.</p>}
+      {pending.length > 0 && trip.reply_by && (
+        <p className={trip.reply_by < today() ? 'error' : undefined}>
+          {trip.reply_by < today() ? 'Reageren kon tot en met' : 'Graag reageren uiterlijk'} {formatDay(trip.reply_by)}.
+        </p>
+      )}
+      {pending.length > 0 && (
+        <div className="small">
+          <p className="muted">Nog niet gereageerd:</p>
+          {households.map((h) => {
+            const names = pending.filter((p) => p.household_id === h.id).map((p) => p.name)
+            return names.length > 0 && <p key={h.id}>{h.name}: {names.join(', ')}</p>
+          })}
+        </div>
+      )}
+    </section>
   )
 }
 

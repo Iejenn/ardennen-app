@@ -38,6 +38,7 @@ export type Trip = {
   starts_on: string // 'YYYY-MM-DD'
   ends_on: string
   notes: string | null
+  reply_by?: string | null // uiterlijk op deze dag graag reageren
 }
 
 export type ParticipationStatus = 'yes' | 'maybe' | 'no'
