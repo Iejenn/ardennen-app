@@ -17,10 +17,11 @@ import NotFoundPage from './pages/NotFoundPage'
 import OfflinePage from './pages/OfflinePage'
 import QuizPage from './pages/QuizPage'
 import TripPage from './pages/TripPage'
+import RecapPage from './pages/RecapPage'
 import TripsPage from './pages/TripsPage'
 import WishesPage from './pages/WishesPage'
 
-const PATHS = ['/', '/reis/:id', '/wensen', '/uitjes', '/gezinnen', '/fotoquiz', '/beheer']
+const PATHS = ['/', '/reis/:id', '/reis/:id/terugblik', '/wensen', '/uitjes', '/gezinnen', '/fotoquiz', '/beheer']
 
 function Message({ title, text, logout }: { title: string; text: string; logout?: boolean }) {
   return (
@@ -77,6 +78,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/reis/:id" element={<TripPage />} />
+          <Route path="/reis/:id/terugblik" element={<RecapPage />} />
           <Route path="/wensen" element={<WishesPage />} />
           <Route path="/uitjes" element={<ActivitiesPage />} />
           <Route path="/fotoquiz" element={<QuizPage />} />

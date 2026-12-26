@@ -5,6 +5,7 @@ import { useFamily } from '../lib/family'
 import { addDays, daysBetween, formatDay, today } from '../lib/format'
 import { tripHouseholds, tripPersons } from '../lib/members'
 import { byVotes } from '../lib/activities'
+import { splitItems } from '../lib/lists'
 import type { Plan, PlanKind, Trip } from '../lib/types'
 import { describeWeather, fetchForecast, FORECAST_DAYS, weatherPlace, type DayForecast, type Forecast } from '../lib/weather'
 
@@ -126,8 +127,10 @@ function useForecast(trip: Trip, place: string) {
 }
 
 function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[]; editing: Editing; onDone: () => void }) {
-  const { households: all, persons, participation, activities, activityVotes, save } = useFamily()
+  const { households: all, persons, participation, activities, activityVotes, items, save } = useFamily()
   const { plan } = editing
+  const [groceries, setGroceries] = useState('')
+  const listed = (items ?? []).filter((i) => plan && i.plan_id === plan.id)
   const [activityId, setActivityId] = useState(plan?.activity_id ?? '')
   const ideas = byVotes(activities ?? [], activityVotes, trip.id)
   const households = tripHouseholds(all, persons, tripPersons(trip, persons, participation, today()), [plan?.household_id])
@@ -150,17 +153,23 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
     setBusy(false)
     if (result.ok) onDone()
   }
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    void run('save_plan', {
+    setBusy(true)
+    const result = await save('save_plan', {
       p_id: plan?.id ?? null, p_trip_id: trip.id, p_day: day, p_kind: kind, p_title: title,
       p_starts_at: time || null, p_household_id: household || null, p_notes: notes,
       p_activity_id: (kind === 'activity' && activityId) || null,
     })
+    // Boodschappen komen op de lijst met erbij voor welke maaltijd ze zijn
+    const names = kind === 'activity' ? [] : splitItems(groceries)
+    if (result.ok && names.length) await save('add_trip_items', { p_trip_id: trip.id, p_list: 'shop', p_names: names, p_plan_id: result.id })
+    setBusy(false)
+    if (result.ok) onDone()
   }
 
   return (
-    <form ref={box} className="form subform plan-form" onSubmit={submit}>
+    <form ref={box} className="form subform plan-form" onSubmit={(e) => void submit(e)}>
       <h3>{plan ? 'Aanpassen' : kind === 'activity' ? 'Activiteit inplannen' : 'Eten inplannen'}</h3>
       <div className="grid-2">
         <label>Soort
@@ -198,6 +207,12 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
           </select>
         </label>
       </div>
+      {items && kind !== 'activity' && (
+        <label>Boodschappen (mag leeg)
+          <textarea value={groceries} onChange={(e) => setGroceries(e.target.value)} maxLength={2000} rows={2} placeholder="bijv. 2 kg gehakt, Lasagnebladen, Kaas" />
+          {listed.length > 0 && <span className="muted small">Staat al op de lijst: {listed.map((i) => i.name).join(', ')}</span>}
+        </label>
+      )}
       <label>Opmerking (mag leeg)<input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} /></label>
       <div className="actions">
         <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>

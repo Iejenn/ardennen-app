@@ -315,6 +315,64 @@ SELECT pg_temp.expect('terug', public.move_persons(ARRAY[:'pb2']::uuid[], :'thui
 SELECT pg_temp.expect('ouders weg', public.delete_household(:'ho'), 'ok');
 DO $$ BEGIN ASSERT (SELECT parent_id IS NULL FROM public.households WHERE name = 'Stel'), 'stel blijft bestaan'; END $$;
 
+-- Lijsten, huisinfo en quizstand per reis
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT public.save_trip(NULL,'Lijstjes','2027-06-01','2027-06-08')->>'id' AS trip \gset
+SELECT pg_temp.expect('spullen', public.add_trip_items(:'trip','pack',ARRAY['Waterkoker',' Bordspel ']), 'ok');
+SELECT pg_temp.expect('dubbel', public.add_trip_items(:'trip','pack',ARRAY['waterkoker']), 'already_exists');
+SELECT pg_temp.expect('deels nieuw', public.add_trip_items(:'trip','pack',ARRAY['WATERKOKER','Box']), 'ok');
+SELECT pg_temp.expect('boodschap mag dubbel', public.add_trip_items(:'trip','shop',ARRAY['Uien','Uien']), 'ok');
+SELECT pg_temp.expect('lege naam', public.add_trip_items(:'trip','shop',ARRAY[' ']), 'invalid_input');
+SELECT pg_temp.expect('niets', public.add_trip_items(:'trip','shop',ARRAY[]::text[]), 'invalid_input');
+SELECT pg_temp.expect('NULL', public.add_trip_items(:'trip','shop',NULL), 'invalid_input');
+SELECT pg_temp.expect('foute lijst', public.add_trip_items(:'trip','x',ARRAY['A']), 'invalid_input');
+SELECT pg_temp.expect('onbekende reis', public.add_trip_items(gen_random_uuid(),'shop',ARRAY['A']), 'invalid_input');
+SELECT public.save_plan(NULL,:'t1',(SELECT starts_on FROM public.trips WHERE id = :'t1'),'dinner','Soep')->>'id' AS soep \gset
+SELECT pg_temp.expect('maaltijd van andere reis', public.add_trip_items(:'trip','shop',ARRAY['A'],:'soep'), 'invalid_input');
+SELECT pg_temp.expect('bij maaltijd', public.add_trip_items(:'t1','shop',ARRAY['Prei'],:'soep'), 'ok');
+SELECT pg_temp.expect('maaltijd weg', public.delete_plan(:'soep'), 'ok');
+DO $$ BEGIN
+  ASSERT (SELECT plan_id IS NULL FROM public.trip_items WHERE name = 'Prei'), 'boodschap blijft staan';
+  ASSERT (SELECT string_agg(name, ',' ORDER BY created_at) FROM public.trip_items WHERE list = 'pack') = 'Waterkoker,Bordspel,Box', 'volgorde en opgeschoond';
+END $$;
+SELECT id AS box FROM public.trip_items WHERE name = 'Box' \gset
+SELECT id AS prei FROM public.trip_items WHERE name = 'Prei' \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('neem ik mee', public.set_trip_item(:'box', true), 'ok');
+SELECT pg_temp.expect('aan of uit ontbreekt', public.set_trip_item(:'box', NULL), 'invalid_input');
+SELECT pg_temp.expect('in de kar', public.set_trip_item(:'prei', true), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('al bezet', public.set_trip_item(:'box', true), 'already_taken');
+SELECT pg_temp.expect('andermans keuze weghalen', public.set_trip_item(:'box', false), 'already_taken');
+SELECT pg_temp.expect('boodschap terug mag iedereen', public.set_trip_item(:'prei', false), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('beheerder pakt af', public.set_trip_item(:'box', true), 'already_taken');
+SELECT pg_temp.expect('beheerder maakt vrij', public.set_trip_item(:'box', false), 'ok');
+SELECT pg_temp.expect('weg', public.delete_trip_item(:'box'), 'ok');
+SELECT pg_temp.expect('bestaat niet', public.set_trip_item(:'box', true), 'not_found');
+SELECT public.save_house(NULL,:'trip','Infohuis',5,10)->>'id' AS ih \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('huisinfo', public.save_house_info(:'ih','Dorpsstraat 1','16:00','10:00','wifi',' geheim ',''), 'ok');
+SELECT pg_temp.expect('te lang', public.save_house_info(:'ih',repeat('x',201)), 'invalid_input');
+SELECT pg_temp.expect('geen huis', public.save_house_info(gen_random_uuid()), 'not_found');
+DO $$ BEGIN
+  ASSERT (SELECT wifi_password = 'geheim' AND info IS NULL AND check_in = '16:00' FROM public.houses WHERE name = 'Infohuis'), 'huisinfo bewaard';
+  ASSERT (SELECT sum((public.trip_quiz_scores(id)->'scores'->0->>'played')::int) FROM public.trips) > 0, 'quizstand per reis';
+  BEGIN INSERT INTO public.trip_items (trip_id, list, name) SELECT id, 'pack', 'x' FROM public.trips LIMIT 1; RAISE EXCEPTION 'direct schrijven kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE public.houses SET wifi_password = 'x'; RAISE EXCEPTION 'direct aanpassen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+-- Een nieuw account zonder familiecode ziet en kan niets
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000009','z','{"username":"vreemde"}');
+SET ROLE authenticated;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000009');
+SELECT pg_temp.expect('gast lijst', public.add_trip_items(:'trip','shop',ARRAY['A']), 'not_allowed');
+SELECT pg_temp.expect('gast vinkt', public.set_trip_item(:'prei', true), 'not_allowed');
+SELECT pg_temp.expect('gast wist', public.delete_trip_item(:'prei'), 'not_allowed');
+SELECT pg_temp.expect('gast huisinfo', public.save_house_info(:'ih'), 'not_allowed');
+SELECT pg_temp.expect('gast quizstand', public.trip_quiz_scores(:'trip'), 'not_allowed');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_items) + (SELECT count(*) FROM public.houses) = 0, 'gast ziet niets'; END $$;
+
 -- Zonder account: helemaal niets
 RESET ROLE; SET ROLE anon;
 DO $$ BEGIN

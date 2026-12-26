@@ -7,6 +7,7 @@ import HouseList from '../components/HouseList'
 import PhotoAlbum from '../components/PhotoAlbum'
 import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
+import TripLists from '../components/TripLists'
 import TripForm from '../components/TripForm'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
@@ -16,16 +17,20 @@ import { removePhotoFiles } from '../lib/photos'
 import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
-type Tab = 'people' | 'houses' | 'agenda' | 'costs' | 'photos'
+type Tab = 'people' | 'houses' | 'agenda' | 'lists' | 'costs' | 'photos'
 
 const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', maybe: 'Misschien', no: 'Gaat niet mee' }
 
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, me, isAdmin, save } = useFamily()
+  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, items, me, isAdmin, save } = useFamily()
   const [editing, setEditing] = useState(false)
-  const [tab, setTab] = useState<Tab>(() => (location.hash === '#agenda' && plans ? 'agenda' : 'people'))
+  const [tab, setTab] = useState<Tab>(() => {
+    if (location.hash === '#agenda' && plans) return 'agenda'
+    if (location.hash === '#fotos' && photos) return 'photos'
+    return 'people'
+  })
   const [includeMaybe, setIncludeMaybe] = useState(true)
   const trip = trips.find((t) => t.id === id)
 
@@ -54,6 +59,7 @@ export default function TripPage() {
           <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
           {left && <p className="countdown">{left}</p>}
           {trip.notes && <p className="notes">{trip.notes}</p>}
+          {trip.ends_on < today() && <p><Link className="btn btn-primary btn-small btn-block" to={`/reis/${trip.id}/terugblik`}>Bekijk de terugblik</Link></p>}
           {isAdmin && (
             <div className="actions">
               <button className="btn btn-small" onClick={() => setEditing(true)}>Aanpassen</button>
@@ -80,7 +86,8 @@ export default function TripPage() {
         value={tab}
         options={[
           { value: 'people', label: 'Wie' }, { value: 'houses', label: 'Huizen' },
-          ...(plans ? [{ value: 'agenda' as const, label: 'Agenda' }] : []), { value: 'costs', label: 'Kosten' },
+          ...(plans ? [{ value: 'agenda' as const, label: 'Agenda' }] : []),
+          ...(items ? [{ value: 'lists' as const, label: 'Lijsten' }] : []), { value: 'costs', label: 'Kosten' },
           ...(photos ? [{ value: 'photos' as const, label: "Foto's" }] : []),
         ]}
         onChange={setTab}
@@ -141,6 +148,7 @@ export default function TripPage() {
       )}
       {tab === 'houses' && <HouseList trip={trip} needs={needs} pets={pets} householdIds={new Set(joiningHouseholds.map((h) => h.id))} />}
       {tab === 'agenda' && <Agenda trip={trip} />}
+      {tab === 'lists' && <TripLists trip={trip} />}
       {tab === 'photos' && <PhotoAlbum trip={trip} />}
       {tab === 'costs' && <CostList trip={trip} />}
     </>

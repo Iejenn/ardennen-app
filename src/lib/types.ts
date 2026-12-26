@@ -66,6 +66,13 @@ export type House = {
   image_url?: string | null // ontbreekt zolang 006 niet gedraaid is
   chosen: boolean
   added_by: string | null
+  // Huisinfo; ontbreekt zolang 013 niet gedraaid is
+  address?: string | null
+  check_in?: string | null // 'HH:MM:SS'
+  check_out?: string | null
+  wifi_name?: string | null
+  wifi_password?: string | null
+  info?: string | null
 }
 
 export type HouseFacility = { house_id: string; facility_id: string }
@@ -103,4 +110,16 @@ export type Plan = {
 export type Activity = { id: string; name: string; url: string | null; notes: string | null; added_by: string | null }
 export type ActivityLevel = 'nice' | 'want' | 'join'
 export type ActivityVote = { trip_id: string; activity_id: string; profile_id: string; level: ActivityLevel }
+// pack = wie neemt wat mee, shop = boodschappen
+export type ListKind = 'pack' | 'shop'
+export type TripItem = {
+  id: string
+  trip_id: string
+  list: ListKind
+  name: string
+  plan_id: string | null // boodschap voor deze maaltijd
+  taken_by: string | null // account dat het meeneemt of in het mandje legde
+  done: boolean
+  added_by: string | null
+}
 export type Photo = { id: string; trip_id: string; added_by: string | null; created_at: string }

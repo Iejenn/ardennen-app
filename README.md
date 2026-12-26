@@ -15,7 +15,7 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
    gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
 3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
    een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
-   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql`, `006_house_photo.sql`, `007_read_house_page.sql`, `008_agenda.sql`, `009_rename_facility.sql`, `010_trip_photos.sql`, `011_former_members_and_quiz.sql` en `012_family_tree.sql` (slaan meteen op).
+   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql`, `006_house_photo.sql`, `007_read_house_page.sql`, `008_agenda.sql`, `009_rename_facility.sql`, `010_trip_photos.sql`, `011_former_members_and_quiz.sql`, `012_family_tree.sql` en `013_lists_and_house_info.sql` (slaan meteen op).
 4. **`.github/workflows/pages.yml`:** vul de project-URL en de *publishable* key in (nooit de secret of
    service_role key).
 5. **GitHub → Settings → Pages → Source: GitHub Actions.** Elke push naar `main` zet de app online.
@@ -38,6 +38,10 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
   staan. De beheerder kan iemand naar een ander gezin verplaatsen; de oude reizen blijven bewaard.
 - **Gaat niet meer mee:** zet je bij Gezinnen per persoon of gezin. Oude reizen en kosten blijven staan; bij nieuwe
   reizen tellen ze niet meer mee. De beheerder kan meteen de toegang tot de app stoppen.
+- **Lijsten:** wie neemt wat mee, en de boodschappen. Wat je bij een maaltijd in de agenda invult, komt met de naam van die
+  maaltijd op de boodschappenlijst. Dingen van eerdere reizen komen terug als snelknop.
+- **Huisinfo:** adres, tijden en wifi van het gekozen huis. Zet er geen sleutelcodes in.
+- **Terugblik:** na afloop maakt de app een pagina van de foto's, het huis, het eten en wie erbij was.
 - **Foto's:** hooguit 15 per keer, zodat vooral de leukste erin komen.
 - **Fotoquiz:** raad het jaar van een foto: goed is 3 punten, fout -1. De database kiest de foto en kijkt na. Elke foto
   telt één keer per persoon; daarna is het oefenen.
@@ -70,7 +74,7 @@ sed 's/^ROLLBACK;/COMMIT;/' supabase/001_schema.sql | psql -d ardennen_test
 psql -d ardennen_test -f supabase/002_reply_and_join.sql
 psql -d ardennen_test -f supabase/003_claim_person.sql -f supabase/004_share_room.sql -f supabase/005_bathrooms.sql
 # 006 heeft lokaal de extensie pgsql-http nodig (op Supabase al aanwezig)
-psql -d ardennen_test -f supabase/006_house_photo.sql -f supabase/007_read_house_page.sql -f supabase/008_agenda.sql -f supabase/009_rename_facility.sql -f supabase/010_trip_photos.sql -f supabase/011_former_members_and_quiz.sql -f supabase/012_family_tree.sql
+psql -d ardennen_test -f supabase/006_house_photo.sql -f supabase/007_read_house_page.sql -f supabase/008_agenda.sql -f supabase/009_rename_facility.sql -f supabase/010_trip_photos.sql -f supabase/011_former_members_and_quiz.sql -f supabase/012_family_tree.sql -f supabase/013_lists_and_house_info.sql
 psql -d ardennen_test -f tests/database.sql   # eindigt met ALLES OK
 ```
 

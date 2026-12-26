@@ -29,6 +29,10 @@ export default function TripsPage() {
       {!upcoming.length && !adding && (
         <p className="card muted">Er staat nog geen reis gepland.{!isAdmin && ' De beheerder kan er een toevoegen.'}</p>
       )}
+      {/* Net thuis: wijs op de terugblik zolang de reis nog vers is */}
+      {past.filter((t) => daysBetween(t.ends_on, today()) <= 30).map((t) => (
+        <p key={t.id} className="notice">Weer thuis! <Link to={`/reis/${t.id}/terugblik`}>De terugblik op {t.name}</Link> staat klaar.</p>
+      ))}
       {upcoming.map((t) => <TripCard key={t.id} trip={t} />)}
       <TripMap />
       {past.length > 0 && <h2>Geweest</h2>}

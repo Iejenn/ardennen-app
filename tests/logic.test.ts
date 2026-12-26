@@ -1,6 +1,7 @@
+import { shopRows, splitItems, suggestions } from '../src/lib/lists.ts'
 import { isFormer, tripHouseholds, tripPersons, familyBranches, withDescendants } from '../src/lib/members.ts'
 import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
-import type { Household, Participation, Person, Trip } from '../src/lib/types.ts'
+import type { Household, Participation, Person, Plan, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
 import { countdown, replyTime } from '../src/lib/format.ts'
 import { groupSpots, mapItems } from '../src/lib/mapSpots.ts'
@@ -227,4 +228,18 @@ test('familietakken: kinderen onder hun ouders, eigen tak eerst', () => {
   assert.deepEqual([...withDescendants('oma', all)].sort(), ['beuk', 'eik', 'kim', 'oma'])
   // Zonder 012 bestaat parent_id niet: gewoon allemaal los
   assert.equal(familyBranches([{ id: 'a', name: 'a', pets: 0, notes: null }], 'a').length, 1)
+})
+
+test('lijsten: splitsen, samenvoegen en snelknoppen', () => {
+  assert.deepEqual(splitItems('Kaas, 1,5 liter melk\n- Brood; kaas,, '), ['Kaas', '1,5 liter melk', 'Brood'])
+  assert.deepEqual(splitItems(' ,\n'), [])
+  assert.deepEqual(splitItems('gehakt,2 uien'), ['gehakt', '2 uien'])
+  const item = (id: string, name: string, plan_id: string | null = null, trip_id = 't', list: 'pack' | 'shop' = 'shop') =>
+    ({ id, name, plan_id, trip_id, list, taken_by: null, done: false, added_by: null })
+  const plans = [{ id: 'p1', title: 'Soep' }, { id: 'p2', title: 'Lasagne' }] as Plan[]
+  const rows = shopRows([item('1', 'Uien', 'p1'), item('2', 'Brood'), item('3', 'uien', 'p2')], plans)
+  assert.deepEqual(rows.map((r) => [r.name, r.items.length, r.meals.join()]), [['Uien', 2, 'Soep,Lasagne'], ['Brood', 1, '']])
+  const all = [item('1', 'Brood'), item('2', 'brood', null, 'a'), item('3', 'Melk', null, 'a'), item('4', 'Kaas', null, 'a'), item('5', 'kaas', null, 'b'), item('6', 'Box', null, 'a', 'pack')]
+  assert.deepEqual(suggestions(all, 't', 'shop', ''), ['Kaas', 'Melk'])
+  assert.deepEqual(suggestions(all, 't', 'shop', 'me'), ['Melk'])
 })

@@ -8,6 +8,7 @@ import { rpc } from '../lib/supabase'
 import { facilityScores, rateHouse } from '../lib/rating'
 import { peakNeeds, type Needs } from '../lib/rooms'
 import type { House, Trip } from '../lib/types'
+import HouseInfo from './HouseInfo'
 
 type Props = { trip: Trip; needs: Needs; pets: number; householdIds: Set<string> }
 
@@ -48,8 +49,12 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
       Number(a.problems.length > 0) - Number(b.problems.length > 0) ||
       (b.score ?? 0) - (a.score ?? 0))
 
+  const chosen = houses.find((h) => h.trip_id === trip.id && h.chosen)
+
   return (
     <section>
+      {/* address ontbreekt zolang 013 niet gedraaid is */}
+      {chosen && 'address' in chosen && <HouseInfo key={chosen.id} house={chosen} />}
       <div className="page-head">
         <h2>Huizen</h2>
         {editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Huis toevoegen</button>}
