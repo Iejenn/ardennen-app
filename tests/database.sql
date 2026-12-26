@@ -285,6 +285,36 @@ SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
 SELECT pg_temp.expect('weer mee', public.set_persons_active(ARRAY[:'pb2']::uuid[], true, true), 'ok');
 DO $$ BEGIN ASSERT (SELECT NOT blocked AND role = 'familielid' FROM public.profiles WHERE username = 'gast1'), 'weer toegang'; END $$;
 
+-- Familietakken en verplaatsen
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT public.save_household(NULL,'Ouders')->>'id' AS ho \gset
+SELECT public.save_person(NULL,:'ho','Zoon',false,'own')->>'id' AS zoon \gset
+SELECT public.save_person(NULL,:'ho','Partner',false,'own')->>'id' AS partner \gset
+SELECT pg_temp.expect('zoon ging mee', public.set_participation(:'t1',:'zoon','yes'), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
+SELECT pg_temp.expect('lid verplaatst', public.move_persons(ARRAY[:'zoon']::uuid[], NULL, 'Stiekem'), 'not_allowed');
+SELECT pg_temp.expect('ander gezin koppelen', public.set_household_parent(:'ho', :'hb'), 'not_allowed');
+SELECT pg_temp.expect('eigen gezin koppelen', public.set_household_parent(:'hb', :'ho'), 'ok');
+SELECT pg_temp.expect('eigen gezin los', public.set_household_parent(:'hb', NULL), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('zonder naam', public.move_persons(ARRAY[:'zoon']::uuid[]), 'invalid_input');
+SELECT pg_temp.expect('uit twee gezinnen', public.move_persons(ARRAY[:'zoon', :'pb2']::uuid[], :'hb'), 'invalid_input');
+SELECT pg_temp.expect('onbekend gezin', public.move_persons(ARRAY[:'zoon']::uuid[], gen_random_uuid()), 'not_found');
+SELECT public.move_persons(ARRAY[:'zoon', :'partner']::uuid[], NULL, 'Stel')->>'id' AS hs \gset
+SELECT pg_temp.expect('kringetje', public.set_household_parent(:'ho', :'hs'), 'circular');
+SELECT pg_temp.expect('bij zichzelf', public.set_household_parent(:'ho', :'ho'), 'circular');
+DO $$ BEGIN
+  ASSERT (SELECT count(*) = 2 AND bool_and(p.sleep = 'shared') FROM public.persons p JOIN public.households h ON h.id = p.household_id
+          JOIN public.households o ON o.id = h.parent_id WHERE h.name = 'Stel' AND o.name = 'Ouders'), 'stel samen onder de ouders';
+  ASSERT (SELECT count(*) FROM public.participation x JOIN public.persons p ON p.id = x.person_id WHERE p.name = 'Zoon' AND x.status = 'yes') = 1, 'oude reis blijft';
+END $$;
+SELECT household_id AS thuis FROM public.persons WHERE id = :'pb2' \gset
+SELECT pg_temp.expect('met account verplaatsen', public.move_persons(ARRAY[:'pb2']::uuid[], :'hs'), 'ok');
+DO $$ BEGIN ASSERT (SELECT h.name = 'Stel' FROM public.profiles x JOIN public.households h ON h.id = x.household_id WHERE x.username = 'gast1'), 'account gaat mee'; END $$;
+SELECT pg_temp.expect('terug', public.move_persons(ARRAY[:'pb2']::uuid[], :'thuis'), 'ok');
+SELECT pg_temp.expect('ouders weg', public.delete_household(:'ho'), 'ok');
+DO $$ BEGIN ASSERT (SELECT parent_id IS NULL FROM public.households WHERE name = 'Stel'), 'stel blijft bestaan'; END $$;
+
 -- Zonder account: helemaal niets
 RESET ROLE; SET ROLE anon;
 DO $$ BEGIN

@@ -1,4 +1,4 @@
-import { isFormer, tripHouseholds, tripPersons } from '../src/lib/members.ts'
+import { isFormer, tripHouseholds, tripPersons, familyBranches, withDescendants } from '../src/lib/members.ts'
 import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
 import type { Household, Participation, Person, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
@@ -216,4 +216,15 @@ test('de tijdlijn rolt van je keuze naar het goede jaar', () => {
         for (let p = 0; p <= 1; p += 0.05) assert.ok(path(p) >= 0 && path(p) <= last)
       }
   assert.equal(rollPath(0, 0, 0)(0.5), 0)
+})
+
+test('familietakken: kinderen onder hun ouders, eigen tak eerst', () => {
+  const h = (id: string, parent_id: string | null = null) => ({ id, name: id, pets: 0, notes: null, parent_id })
+  const all = [h('los'), h('oma'), h('eik', 'oma'), h('kim', 'eik'), h('beuk', 'oma'), h('berk'), h('sam', 'berk'), h('wees', 'weg')]
+  const show = (own: string | null) => familyBranches(all, own).map((b) => b.map((x) => x.household.id + x.depth).join(' '))
+  assert.deepEqual(show('sam'), ['berk0 sam1', 'oma0 eik1 kim2 beuk1', 'los0', 'wees0'])
+  assert.deepEqual(show(null), ['oma0 eik1 kim2 beuk1', 'berk0 sam1', 'los0', 'wees0'])
+  assert.deepEqual([...withDescendants('oma', all)].sort(), ['beuk', 'eik', 'kim', 'oma'])
+  // Zonder 012 bestaat parent_id niet: gewoon allemaal los
+  assert.equal(familyBranches([{ id: 'a', name: 'a', pets: 0, notes: null }], 'a').length, 1)
 })

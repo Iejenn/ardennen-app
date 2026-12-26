@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { FormerMembers, removeText, StopForm } from '../components/FormerMembers'
+import MoveForm from '../components/MoveForm'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
-import { isActive, isFormer } from '../lib/members'
+import { familyBranches, isActive, isFormer, withDescendants } from '../lib/members'
 import { householdNeeds } from '../lib/rooms'
 import type { Household, Person, Sleep } from '../lib/types'
 
@@ -18,7 +19,10 @@ export default function HouseholdsPage() {
   const { me, households, persons, isAdmin } = useFamily()
   const [adding, setAdding] = useState(false)
   const own = households.filter((h) => h.id === me.household_id)
-  const others = households.filter((h) => h.id !== me.household_id && !isFormer(h, persons))
+  const branches = familyBranches(households.filter((h) => h.id === me.household_id || !isFormer(h, persons)), me.household_id)
+  // Eigen tak en takken met kinderen elk in een kaart; de losse gezinnen samen in één kaart
+  const alone = branches.filter((b) => b.length === 1 && b[0].household.id !== me.household_id)
+  const cards = [...branches.filter((b) => !alone.includes(b)), alone.flat()].filter((c) => c.length > 0)
 
   return (
     <>
@@ -39,8 +43,11 @@ export default function HouseholdsPage() {
         </>
       )}
       {adding && <HouseholdForm onDone={() => setAdding(false)} />}
-      {own.map((h) => <section key={h.id} className="card"><HouseholdRow household={h} /></section>)}
-      {others.length > 0 && <section className="card families">{others.map((h) => <HouseholdRow key={h.id} household={h} />)}</section>}
+      {cards.map((card) => (
+        <section key={card[0].household.id} className="card families">
+          {card.map(({ household, depth }) => <HouseholdRow key={household.id} household={household} depth={depth} />)}
+        </section>
+      ))}
       <FormerMembers />
     </>
   )
@@ -79,18 +86,25 @@ function JoinHousehold() {
 }
 
 function HouseholdForm({ household, onDone }: { household?: Household; onDone?: () => void }) {
-  const { isAdmin, persons, save } = useFamily()
+  const { isAdmin, households, persons, save } = useFamily()
   const members = persons.filter((p) => p.household_id === household?.id && isActive(p))
   const [stopping, setStopping] = useState(false)
   const [name, setName] = useState(household?.name ?? '')
   const [pets, setPets] = useState(household?.pets ?? 0)
   const [notes, setNotes] = useState(household?.notes ?? '')
+  const [parent, setParent] = useState(household?.parent_id ?? '')
+  // Zolang 012 niet gedraaid is bestaat de kolom nog niet; dan de keuze ook niet tonen
+  const below = household ? withDescendants(household.id, households) : new Set<string>()
+  const parents = households.filter((h) => h.parent_id !== undefined && !below.has(h.id) && (!isFormer(h, persons) || h.id === household?.parent_id))
   const [busy, setBusy] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const result = await save('save_household', { p_id: household?.id ?? null, p_name: name, p_pets: pets, p_notes: notes })
+    let result = await save('save_household', { p_id: household?.id ?? null, p_name: name, p_pets: pets, p_notes: notes })
+    if (result.ok && parent !== (household?.parent_id ?? '')) {
+      result = await save('set_household_parent', { p_household_id: household?.id ?? result.id, p_parent_id: parent || null })
+    }
     setBusy(false)
     if (result.ok) onDone?.()
   }
@@ -102,6 +116,15 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
         <label>Naam van het gezin<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
         <label>Huisdieren die meegaan<input type="number" min={0} max={10} value={pets} onChange={(e) => setPets(Number(e.target.value))} /></label>
       </div>
+      {parents.length > 0 && (
+        <label>
+          Hoort bij (bijv. je ouders)
+          <select value={parent} onChange={(e) => setParent(e.target.value)}>
+            <option value="">Niemand</option>
+            {parents.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+          </select>
+        </label>
+      )}
       <label>Handig om te weten<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} placeholder="bijv. vegetarisch, of liever geen trappen" /></label>
       <div className="actions">
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>
@@ -122,7 +145,7 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
 }
 
 // Eén gezin in een paar regels: naam, en iedereen als klein label. Tik op een label om diegene aan te passen.
-function HouseholdRow({ household }: { household: Household }) {
+function HouseholdRow({ household, depth }: { household: Household; depth: number }) {
   const { me, persons, profiles, isAdmin, save } = useFamily()
   const claimed = new Set(profiles.map((p) => p.person_id))
   const [editing, setEditing] = useState<string | null>(null) // 'household', 'new' of een persoon-id
@@ -135,7 +158,8 @@ function HouseholdRow({ household }: { household: Household }) {
   const free = household.id === me.household_id && !me.person_id ? members.filter((p) => !p.is_child && !claimed.has(p.id)) : []
 
   return (
-    <div className="family">
+    // Hooguit drie stapjes inspringen, anders blijft er op een telefoon niets over
+    <div className={depth ? 'family is-below' : 'family'} style={{ marginLeft: Math.max(0, Math.min(depth, 3) - 1) * 16 }}>
       <div className="family-head">
         <h2>{household.name}</h2>
         <span className="muted small">
@@ -179,7 +203,8 @@ function HouseholdRow({ household }: { household: Household }) {
 }
 
 function PersonForm({ householdId, person, onDone }: { householdId: string; person?: Person; onDone: () => void }) {
-  const { save } = useFamily()
+  const { isAdmin, households, save } = useFamily()
+  const [moving, setMoving] = useState(false)
   const [name, setName] = useState(person?.name ?? '')
   const [isChild, setIsChild] = useState(person?.is_child ?? false)
   const [sleep, setSleep] = useState<Sleep>(person?.sleep ?? 'shared')
@@ -206,6 +231,7 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
     if (result.ok) onDone()
   }
 
+  if (person && moving) return <MoveForm person={person} onDone={() => { setMoving(false); onDone() }} />
   if (person && stopping) return <StopForm people={[person]} name={person.name} onDone={onDone} />
   return (
     <form className="form subform" onSubmit={submit}>
@@ -233,6 +259,9 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
       <div className="actions">
         <button className="btn btn-primary btn-small" disabled={busy}>Opslaan</button>
         <button type="button" className="btn btn-small" onClick={onDone}>Annuleren</button>
+        {person && isAdmin && households.some((h) => h.parent_id !== undefined) && (
+          <button type="button" className="btn btn-small" onClick={() => setMoving(true)}>Naar een ander gezin</button>
+        )}
         {person && canStop([person]) && <button type="button" className="btn btn-small" onClick={() => setStopping(true)}>Gaat niet meer mee</button>}
         {person && (
           <button

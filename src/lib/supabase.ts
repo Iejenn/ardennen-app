@@ -19,6 +19,7 @@ const REASONS: Record<string, string> = {
   wrong_code: 'Deze familiecode klopt niet.',
   already_has_household: 'Je hoort al bij een gezin.',
   invalid_input: 'Controleer de ingevulde gegevens.',
+  circular: 'Dat kan niet: dat gezin hoort al bij dit gezin.',
   invalid_dates: 'Deze datums passen niet bij de reis.',
   not_found: 'Dit bestaat niet (meer).',
   already_exists: 'Deze staat al in de lijst.',

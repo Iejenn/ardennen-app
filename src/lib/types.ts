@@ -13,7 +13,7 @@ export type Profile = {
   person_id?: string | null // welke persoon dit account is
 }
 
-export type Household = { id: string; name: string; pets: number; notes: string | null }
+export type Household = { id: string; name: string; pets: number; notes: string | null; parent_id?: string | null } // parent_id: "Hoort bij", bestaat vanaf 012
 
 // shared = gezinskamer, kids = kinderkamer, own = eigen kamer
 export type Sleep = 'shared' | 'kids' | 'own'

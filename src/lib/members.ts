@@ -23,3 +23,31 @@ export function isFormer(household: Household, persons: Person[]): boolean {
 export function tripHouseholds(households: Household[], persons: Person[], present: Person[], keep: (string | null | undefined)[] = []): Household[] {
   return households.filter((h) => !isFormer(h, persons) || keep.includes(h.id) || present.some((p) => p.household_id === h.id))
 }
+
+export type Branch = { household: Household; depth: number }
+
+// Gezinnen per familietak: ouders eerst, kinderen ("Hoort bij") er ingesprongen onder.
+// Eigen tak bovenaan, dan de andere takken met kinderen, dan losse gezinnen.
+export function familyBranches(households: Household[], ownId: string | null): Branch[][] {
+  const known = new Set(households.map((h) => h.id))
+  const seen = new Set<string>()
+  const walk = (h: Household, depth: number): Branch[] => {
+    if (seen.has(h.id)) return []
+    seen.add(h.id)
+    return [{ household: h, depth }, ...households.filter((x) => x.parent_id === h.id).flatMap((x) => walk(x, depth + 1))]
+  }
+  // Gaat het oudergezin niet meer mee, dan staan de kinderen gewoon los
+  const branches = households.filter((h) => !h.parent_id || !known.has(h.parent_id)).map((h) => walk(h, 0))
+  const order = (b: Branch[]) => (b.some((x) => x.household.id === ownId) ? 0 : b.length > 1 ? 1 : 2)
+  return branches.sort((a, b) => order(a) - order(b))
+}
+
+// Dit gezin en alles wat eronder hangt: daar kan het zelf niet bij horen
+export const withDescendants = (id: string, households: Household[]): Set<string> => {
+  const found = new Set([id])
+  for (let size = 0; size !== found.size;) {
+    size = found.size
+    for (const h of households) if (h.parent_id && found.has(h.parent_id)) found.add(h.id)
+  }
+  return found
+}
