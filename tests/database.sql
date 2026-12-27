@@ -406,6 +406,42 @@ SELECT pg_temp.expect('rol terug', public.admin_update_user('00000000-0000-0000-
 SELECT pg_temp.act('00000000-0000-0000-0000-000000000004');
 SELECT pg_temp.expect('keurt niet meer goed', public.review_expense(:'bon',true,now()), 'not_allowed');
 
+-- Wachtwoord resetten: 1 = beheerder, 2 = lid A
+RESET ROLE;
+UPDATE auth.users SET encrypted_password = 'ongewijzigd';
+INSERT INTO auth.sessions (user_id) SELECT id FROM auth.users;
+SELECT id AS oude_sessie FROM auth.sessions WHERE user_id = '00000000-0000-0000-0000-000000000002' \gset
+SET ROLE authenticated;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('lid reset', public.admin_reset_password('00000000-0000-0000-0000-000000000001'), 'not_allowed');
+SELECT set_config('request.jwt.claims', json_build_object('session_id', :'oude_sessie')::text, false) IS NULL;
+SELECT pg_temp.expect('kiezen zonder reset', public.choose_password('mijnwachtwoord'), 'not_allowed');
+DO $$ BEGIN
+  BEGIN UPDATE public.profiles SET must_change_password = false; RAISE EXCEPTION 'vlag zelf wissen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM encrypted_password FROM auth.users; RAISE EXCEPTION 'wachtwoorden leesbaar'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('eigen reset', public.admin_reset_password(auth.uid()), 'cannot_change_self');
+SELECT pg_temp.expect('onbekend account', public.admin_reset_password(gen_random_uuid()), 'not_found');
+SELECT public.admin_reset_password('00000000-0000-0000-0000-000000000002')->>'password' AS tijdelijk \gset
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('toestel van voor de reset', public.choose_password('mijnwachtwoord'), 'login_again');
+RESET ROLE;
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM auth.users WHERE encrypted_password <> 'ongewijzigd') = 1, 'alleen dit account';
+  ASSERT (SELECT count(*) FROM auth.sessions) = (SELECT count(*) - 1 FROM auth.users), 'alleen dit account uitgelogd';
+END $$;
+SELECT 1 / (encrypted_password = extensions.crypt(:'tijdelijk', encrypted_password))::int AS klopt FROM auth.users WHERE id = '00000000-0000-0000-0000-000000000002' \gset
+INSERT INTO auth.sessions (user_id) VALUES ('00000000-0000-0000-0000-000000000002') RETURNING id AS nieuwe_sessie \gset
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('session_id', :'nieuwe_sessie')::text, false) IS NULL;
+SELECT pg_temp.expect('te kort', public.choose_password('kort'), 'bad_password');
+SELECT pg_temp.expect('te lang', public.choose_password(repeat('x', 73)), 'bad_password');
+SELECT pg_temp.expect('tijdelijke houden', public.choose_password(:'tijdelijk'), 'same_password');
+SELECT pg_temp.expect('nieuw kiezen', public.choose_password('mijnwachtwoord'), 'ok');
+SELECT pg_temp.expect('nog eens', public.choose_password('anderwachtwoord'), 'not_allowed');
+SELECT set_config('request.jwt.claims', '', false) IS NULL;
+
 -- Een nieuw account zonder familiecode ziet en kan niets
 RESET ROLE;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000009','z','{"username":"vreemde"}');

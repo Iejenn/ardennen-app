@@ -11,6 +11,7 @@ export type Profile = {
   blocked: boolean
   household_id: string | null
   person_id?: string | null // welke persoon dit account is
+  must_change_password?: boolean // tijdelijk wachtwoord van de beheerder; bestaat vanaf 015
 }
 
 export type Household = { id: string; name: string; pets: number; notes: string | null; parent_id?: string | null } // parent_id: "Hoort bij", bestaat vanaf 012

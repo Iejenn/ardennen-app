@@ -16,6 +16,8 @@ export const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/
 
 const REASONS: Record<string, string> = {
   not_allowed: 'Je hebt hier geen rechten voor.',
+  bad_password: 'Je wachtwoord moet minimaal 8 tekens zijn (en niet extreem lang).',
+  same_password: 'Dit is het tijdelijke wachtwoord. Kies een ander.',
   wrong_code: 'Deze familiecode klopt niet.',
   already_has_household: 'Je hoort al bij een gezin.',
   invalid_input: 'Controleer de ingevulde gegevens.',

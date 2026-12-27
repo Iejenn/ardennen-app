@@ -41,6 +41,16 @@ function UserRow({ user }: { user: Profile }) {
   const { me, households, persons, save } = useFamily()
   const person = persons.find((p) => p.id === user.person_id)
   const self = user.id === me.id
+  const [temporary, setTemporary] = useState<string | null>(null) // tijdelijk wachtwoord, alleen nu te zien
+  const [copied, setCopied] = useState(false)
+  const details = `Gebruikersnaam: ${user.username}\nTijdelijk wachtwoord: ${temporary}\n${document.baseURI}`
+
+  async function resetPassword() {
+    if (!await ask(`${user.display_name} een nieuw wachtwoord geven? Het oude werkt dan niet meer.`, 'Nieuw wachtwoord')) return
+    setCopied(false)
+    const result = await save('admin_reset_password', { p_user_id: user.id })
+    if (result.ok) setTemporary(String(result.password))
+  }
   const update = (change: Partial<Profile>) => {
     const next = { ...user, ...change }
     void save('admin_update_user', { p_user_id: user.id, p_role: next.role, p_blocked: next.blocked, p_household_id: next.household_id })
@@ -50,7 +60,7 @@ function UserRow({ user }: { user: Profile }) {
     <li>
       <div>
         <strong>{user.display_name}</strong>
-        <div className="muted small">{user.username}{person && ` · is ${person.name}`}{user.blocked && ' · geblokkeerd'}</div>
+        <div className="muted small">{user.username}{person && ` · is ${person.name}`}{user.blocked && ' · geblokkeerd'}{user.must_change_password && ' · moet nog een wachtwoord kiezen'}</div>
       </div>
       <div className="row-controls">
         <select aria-label={`Gezin van ${user.display_name}`} value={user.household_id ?? ''} onChange={(e) => update({ household_id: e.target.value || null })}>
@@ -61,7 +71,18 @@ function UserRow({ user }: { user: Profile }) {
           {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         {!self && <button className="btn btn-small btn-danger" onClick={() => update({ blocked: !user.blocked })}>{user.blocked ? 'Deblokkeren' : 'Blokkeren'}</button>}
+        {!self && 'must_change_password' in user && <button className="btn btn-small" aria-label={`Nieuw wachtwoord voor ${user.display_name}`} onClick={() => void resetPassword()}>Nieuw wachtwoord</button>}
       </div>
+      {temporary && (
+        <div className="subform temporary" role="status">
+          <p>Stuur dit alleen naar {user.display_name}, niet in de groepsapp. Bij het inloggen kiest die zelf een nieuw wachtwoord.</p>
+          <p className="login-details">{details}</p>
+          <div className="actions">
+            <button className="btn btn-primary btn-small" onClick={() => void navigator.clipboard?.writeText(details).then(() => setCopied(true), () => {})}>{copied ? 'Gekopieerd' : 'Kopiëren'}</button>
+            <button className="btn btn-small" onClick={() => setTemporary(null)}>Klaar</button>
+          </div>
+        </div>
+      )}
     </li>
   )
 }

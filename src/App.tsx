@@ -13,6 +13,7 @@ import ClaimPage from './pages/ClaimPage'
 import HouseholdsPage from './pages/HouseholdsPage'
 import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
+import NewPasswordPage from './pages/NewPasswordPage'
 import NotFoundPage from './pages/NotFoundPage'
 import OfflinePage from './pages/OfflinePage'
 import QuizPage from './pages/QuizPage'
@@ -77,6 +78,7 @@ export default function App() {
   if (profile === undefined) return offline ? <OfflinePage /> : <LoadingScreen />
   if (profile === null) return <Message title="Profiel niet gevonden" text="Vraag de beheerder om hulp." logout />
   if (profile.blocked) return <Message title="Account geblokkeerd" text="Neem contact op met de beheerder." logout />
+  if (profile.must_change_password) return <NewPasswordPage />
   if (profile.role === 'gast') return <JoinPage />
 
   return (

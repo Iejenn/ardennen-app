@@ -27,7 +27,7 @@ export default function LoginPage() {
       : await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (!error) return
-    if (!register) setError('Inloggen mislukt. Controleer je gebruikersnaam en wachtwoord.')
+    if (!register) setError('Inloggen mislukt. Controleer je gebruikersnaam en wachtwoord. Vergeten? Vraag de beheerder om een nieuw wachtwoord.')
     else if (error.message.toLowerCase().includes('already')) setError('Deze gebruikersnaam is al in gebruik.')
     else setError('Registreren mislukt. Probeer het later opnieuw.')
   }
