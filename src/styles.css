@@ -129,6 +129,7 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 
 /* ---------- knoppen ---------- */
 .btn { font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.btn > svg { vertical-align: -3px; margin-right: 6px; }
 .btn:hover { border-color: var(--accent); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn-block { display: inline-block; }
@@ -175,6 +176,7 @@ tr.next-family td { border-top: 3px solid var(--border); }
 .house-photo { display: block; width: 100%; height: 170px; object-fit: cover; border-radius: 8px; background: var(--bg); }
 .house-photo[hidden] { display: none; }
 .countdown { font-weight: 600; color: var(--accent); }
+.stats-3 { grid-template-columns: repeat(3, 1fr); }
 .stats-4 { grid-template-columns: repeat(4, 1fr); }
 
 /* ---------- agenda ---------- */
@@ -428,7 +430,7 @@ button.chip:is(.is-yes, .is-maybe)[aria-expanded='true'] { box-shadow: 0 0 0 2px
 }
 @media (min-width: 640px) {
   .nav a { padding: 8px 12px; }
-  .stats:not(.stats-4) { grid-template-columns: repeat(6, 1fr); }
+  .stats:not(.stats-3, .stats-4) { grid-template-columns: repeat(6, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
@@ -476,13 +478,12 @@ button.chip:is(.is-yes, .is-maybe)[aria-expanded='true'] { box-shadow: 0 0 0 2px
 .recap-cover h1 { margin: 0; font-size: 2rem; color: #fff; }
 .recap-cover p { margin: 0; color: #fff; }
 .recap-cover p:first-child { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f2c14e; }
-.collage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 8px 4px; }
-.collage span { aspect-ratio: 1; padding: 5px 5px 14px; background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 30%); rotate: -2deg; }
-.collage span:nth-child(3n + 2) { rotate: 1.5deg; }
-.collage span:nth-child(4n) { rotate: 2.5deg; }
-.collage img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .moments { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
 .moments li { display: flex; flex-direction: column; line-height: 1.35; overflow-wrap: anywhere; }
+.polaroid-nav { display: flex; justify-content: center; gap: 10px; }
+.polaroids .polaroid { cursor: grab; touch-action: pan-y; user-select: none; -webkit-touch-callout: none; }
+.polaroids { --table: min(62dvh, 460px); overflow: hidden; border: 0; background: radial-gradient(circle at 50% 32%, #3f8a66, transparent 70%), linear-gradient(#24604a, #123327); }
+.polaroids .polaroid img { animation-duration: 0.5s; }
 .recap-winner { text-align: center; }
 .recap-winner > p:first-child { font-size: 2.6rem; line-height: 1; }
 

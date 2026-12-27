@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
@@ -30,6 +31,7 @@ export default function WishesPage() {
       <p className="muted small">
         <strong>✓ Leuk</strong> om te hebben, of <strong>♥ Moet</strong> er echt zijn: die telt drie keer zo zwaar. Nog een keer tikken haalt je stem weg.
       </p>
+      <WhatsAppShare path="wensen" text="Hoi familie! Kunnen jullie in de app nog aangeven wat jullie wensen zijn voor het huis?" />
       {sorted.length > 0 && (
         <ul className="card ideas">
           {sorted.map((f) => <WishRow key={f.id} facility={f} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} />)}

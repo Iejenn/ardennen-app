@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { byVotes } from '../lib/activities'
@@ -23,7 +24,10 @@ export default function ActivitiesPage() {
         {open !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setOpen('new')}>Uitje toevoegen</button>}
       </div>
       {next && activities.length > 0 && (
-        <p className="muted small">Tik op het hartje als je er zin in hebt. Stemmen tellen voor <Link to={`/reis/${next.id}#agenda`}>{next.name}</Link>; daar plan je ze ook in.</p>
+        <>
+          <p className="muted small">Tik op het hartje als je er zin in hebt. Stemmen tellen voor <Link to={`/reis/${next.id}#agenda`}>{next.name}</Link>; daar plan je ze ook in.</p>
+          <WhatsAppShare path="uitjes" text={`Hoi familie! Kunnen jullie in de app nog een hartje geven aan de uitjes waar je zin in hebt? Het is voor ${next.name}.`} />
+        </>
       )}
       {open === 'new' && <div className="card"><ActivityForm onDone={() => setOpen(null)} /></div>}
       {!activities.length && open !== 'new' && <p className="card muted">Nog geen uitjes. Voeg de eerste toe, bijvoorbeeld kajakken of een grot bezoeken.</p>}

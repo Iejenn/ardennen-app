@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { balances, isApproved, parseCents, settle } from '../src/lib/costs.ts'
 import { isBotCheck, parseHouse, parsePage } from '../src/lib/houseImport.ts'
-import { pickOther } from '../src/lib/pick.ts'
+import { shuffled, pickOther } from '../src/lib/pick.ts'
 import { facilityScores, rateHouse } from '../src/lib/rating.ts'
 import { householdNeeds, needsFor, nightsOf, peakNeeds, tripNights } from '../src/lib/rooms.ts'
 
@@ -256,4 +256,13 @@ test('inzoomen houdt het punt onder je vingers vast en laat de foto niet weglope
   // Liggende foto op een staand scherm: op 2x is hij nog steeds lager dan het scherm, dus niet verticaal schuiven
   assert.deepEqual(limit({ scale: 2, x: 999, y: 999 }, { width: 400, height: 800 }, { width: 800, height: 400 }), { scale: 2, x: 200, y: 0 })
   assert.deepEqual(limit({ scale: 1, x: 30, y: 30 }, { width: 400, height: 800 }, { width: 800, height: 400 }), { scale: 1, x: 0, y: 0 })
+})
+
+test('door elkaar: alles precies één keer, vaste volgorde per seed', () => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: `foto-${i}` }))
+  const order = (seed: number) => shuffled(items, seed).map((x) => x.id)
+  assert.deepEqual([...order(0.3)].sort(), items.map((x) => x.id).sort())
+  assert.deepEqual(order(0.3), order(0.3))
+  assert.notDeepEqual(order(0.3), order(0.7))
+  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => order(i / 40)[0])).size > 10) // de eerste wisselt echt
 })
