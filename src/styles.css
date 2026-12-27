@@ -488,7 +488,16 @@ button.chip:is(.is-yes, .is-maybe)[aria-expanded='true'] { box-shadow: 0 0 0 2px
 
 /* ---------- kosten ---------- */
 .review { flex-basis: 100%; }
-.share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 8px 0; align-items: end; }
+.steppers { margin: 6px 0; }
+.stepper { display: flex; align-items: center; padding: 3px 0; }
+.stepper + .stepper { border-top: 1px solid var(--border); }
+.stepper span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.stepper.is-zero span { color: var(--muted); font-weight: 400; }
+.stepper.is-zero input { color: var(--muted); font-weight: 400; }
+.stepper button { flex: none; width: 40px; height: 38px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--accent); font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.stepper button:disabled { opacity: 0.35; cursor: default; }
+.stepper input { flex: none; width: 48px; min-height: 0; height: 38px; margin: 0; padding: 0; border-color: transparent; background: none; text-align: center; font-weight: 600; appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .amount { font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }

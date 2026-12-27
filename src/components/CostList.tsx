@@ -6,6 +6,7 @@ import { cents, count, today } from '../lib/format'
 import { familyCards, tripHouseholds, tripPersons } from '../lib/members'
 import { nightsOf } from '../lib/rooms'
 import type { Expense, ExpenseCategory, Trip } from '../lib/types'
+import Stepper from './Stepper'
 
 const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   house: 'Huis', groceries: 'Boodschappen', activity: 'Activiteit', other: 'Overig', repayment: 'Terugbetaling',
@@ -271,17 +272,11 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
         <p className="muted small">
           {category === 'house'
             ? 'Voorstel: 1 deel per persoon per nacht, dus wie korter blijft betaalt minder.'
-            : 'Meestal 1 deel per persoon. Een half deel mag ook, bijvoorbeeld voor een klein kind.'}
+            : 'Meestal 1 deel per persoon. Half deel voor een klein kind? Tik op het getal en typ 0,5.'}
         </p>
-        <div className="share-grid">
+        <div className="steppers">
           {households.map((h) => (
-            <label key={h.id}>
-              {h.name}
-              <input
-                type="number" min={0} max={1000} step={0.5} placeholder="0" value={shares[h.id] ?? ''}
-                onChange={(e) => { setTouched(true); setShares({ ...shares, [h.id]: e.target.value }) }}
-              />
-            </label>
+            <Stepper key={h.id} label={h.name} max={1000} value={shares[h.id] ?? ''} onChange={(n) => { setTouched(true); setShares({ ...shares, [h.id]: n }) }} />
           ))}
         </div>
         {value && totalShares > 0 ? <p className="small">{cents(value / totalShares)} per deel</p> : null}
