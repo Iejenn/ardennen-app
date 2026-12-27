@@ -180,8 +180,8 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
     setImported([
       got.length > 0 && `Gevonden: ${got.join(', ')}. Controleer het even.`,
       missing.length > 0 && `Niet gevonden: ${missing.join(', ')}.`,
-      missing.length > 0 && (page.ok && isBotCheck(page as HousePage)
-        ? 'Deze site laat de app niet meelezen. Open de pagina zelf, kopieer alle tekst en plak die hier, of vul het zelf in.'
+      missing.length > 0 && (found.url && !complete && (!page.ok || isBotCheck(page as HousePage))
+        ? 'Deze site laat de app niet meelezen. Open de pagina in je browser, houd je vinger op de tekst, kies Alles selecteren en Kopiëren, en plak het hierboven. Of vul het zelf in.'
         : 'Vul dat zelf in.'),
     ].filter(Boolean).join(' '))
   }

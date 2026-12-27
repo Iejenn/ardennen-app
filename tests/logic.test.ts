@@ -266,3 +266,15 @@ test('door elkaar: alles precies één keer, vaste volgorde per seed', () => {
   assert.notDeepEqual(order(0.3), order(0.7))
   assert.ok(new Set(Array.from({ length: 40 }, (_, i) => order(i / 40)[0])).size > 10) // de eerste wisselt echt
 })
+
+test('slaapplekken: ook sites die over gasten praten', () => {
+  const sleeps = (text: string) => parsePage({ text }).sleeps
+  assert.equal(sleeps('16 gasten Zoeken Vakantiehuis max. 18 gasten 7 slaapkamers'), '18') // eigen zoekopdracht telt niet
+  assert.equal(sleeps('Vakantiehuis 18 gasten · 7 slaapkamers · 4 badkamers'), '18')
+  assert.equal(sleeps('16 gasten Vakantiehuis voor 20 personen'), '20')
+  assert.equal(sleeps('Al 1200 gasten gingen je voor'), '')
+  assert.equal(sleeps('Max. aantal: 14 • 6 slaapkamers. Maximaal 297 gasten per boeking toegestaan'), '14')
+  assert.equal(parsePage({ data: '"occupancy":{"@type":"QuantitativeValue","maxValue":20}', text: 'voor 2 personen' }).sleeps, '20')
+  assert.equal(parsePage({ text: 'Vakantiehuis voor 22 personen. Bekijk ook: 2 slaapkamers' }).bedrooms, '')
+  assert.equal(parsePage({ text: 'Vakantiehuis voor 22 personen. Slaapkamer 1 en Slaapkamer 2' }).bedrooms, '') // liever leeg dan fout
+})
