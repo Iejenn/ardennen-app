@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import PasswordField from '../components/PasswordField'
 import { useAuth } from '../lib/auth'
 import { reasonText, rpc, supabase } from '../lib/supabase'
 
@@ -6,7 +7,6 @@ import { reasonText, rpc, supabase } from '../lib/supabase'
 export default function NewPasswordPage() {
   const { profile, refreshProfile } = useAuth()
   const [password, setPassword] = useState('')
-  const [visible, setVisible] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -27,13 +27,10 @@ export default function NewPasswordPage() {
       <form className="card form login-card" onSubmit={submit}>
         <h1>Kies een nieuw wachtwoord</h1>
         <p className="muted">Je bent ingelogd met een tijdelijk wachtwoord. Kies er nu zelf een, van minstens 8 tekens.</p>
-        {/* Zo weet de telefoon bij welk account hij het wachtwoord moet bewaren */}
-        <input type="text" name="username" autoComplete="username" value={profile?.username ?? ''} readOnly hidden />
-        <label>
-          Nieuw wachtwoord
-          <input type={visible ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoCapitalize="none" required />
-        </label>
-        <label className="check"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />Laat zien wat ik typ</label>
+        {/* Zichtbaar: een verborgen veld slaan wachtwoorden-apps soms over, en dan bewaren ze het niet bij het goede account */}
+        <label>Gebruikersnaam<input name="username" autoComplete="username" value={profile?.username ?? ''} readOnly /></label>
+        <PasswordField label="Nieuw wachtwoord" value={password} isNew startVisible onChange={setPassword} />
+        <p className="muted small">Onthoud het of schrijf het op voordat je opslaat.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Even geduld…' : 'Opslaan en verder'}</button>
         <button type="button" className="btn btn-link" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>

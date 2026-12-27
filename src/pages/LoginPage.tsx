@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import PasswordField from '../components/PasswordField'
 import { supabase, USERNAME_PATTERN, usernameToEmail } from '../lib/supabase'
 
 export default function LoginPage() {
@@ -48,10 +49,7 @@ export default function LoginPage() {
             <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={40} required />
           </label>
         )}
-        <label>
-          Wachtwoord
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={register ? 'new-password' : 'current-password'} required />
-        </label>
+        <PasswordField label="Wachtwoord" value={password} isNew={register} onChange={setPassword} />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Even geduld…' : register ? 'Registreren' : 'Inloggen'}</button>
         <button type="button" className="btn btn-link" onClick={() => { setRegister(!register); setError(null) }}>
