@@ -497,6 +497,29 @@ SELECT pg_temp.expect('uitgave met bonnetjes weg', public.delete_expense(:'be'),
 DELETE FROM storage.objects WHERE bucket_id = 'receipts';
 DO $$ BEGIN ASSERT (SELECT count(*) FROM storage.objects WHERE bucket_id = 'receipts') + (SELECT count(*) FROM public.expense_receipts) = 0, 'alles opgeruimd'; END $$;
 
+-- Hartjes en betalingen bij een huis. Nu is ...01 aan de beurt
+SELECT set_config('test.ih', :'ih', false);
+SELECT pg_temp.expect('hartje', public.set_house_vote(:'ih', true), 'ok');
+SELECT pg_temp.expect('hartje dubbel', public.set_house_vote(:'ih', true), 'ok');
+SELECT pg_temp.expect('hartje onbekend huis', public.set_house_vote(gen_random_uuid(), true), 'not_found');
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.house_votes) = 1, 'één hartje per persoon';
+  BEGIN INSERT INTO public.house_votes SELECT id, auth.uid() FROM public.houses LIMIT 1; RAISE EXCEPTION 'direct stemmen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN DELETE FROM public.house_votes; RAISE EXCEPTION 'direct wissen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT pg_temp.expect('hartje weg', public.set_house_vote(:'ih', false), 'ok');
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.house_votes) = 0, 'hartje is weg'; END $$;
+RESET ROLE;
+SELECT id AS lid, role AS oude_rol FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000001' \gset
+UPDATE public.profiles SET role = 'familielid' WHERE id = :'lid'; SET ROLE authenticated;
+SELECT pg_temp.expect('lid betaling', public.save_house_payments(:'ih',100,NULL,false,NULL,NULL,false), 'not_allowed');
+RESET ROLE; UPDATE public.profiles SET role = 'penningmeester' WHERE id = :'lid'; SET ROLE authenticated;
+SELECT pg_temp.expect('betaling', public.save_house_payments(:'ih',109950,'2027-02-01',true,NULL,'2027-08-01',true), 'ok');
+SELECT pg_temp.expect('betaling negatief', public.save_house_payments(:'ih',-5,NULL,false,NULL,NULL,false), 'invalid_input');
+SELECT pg_temp.expect('betaling onbekend huis', public.save_house_payments(gen_random_uuid(),5,NULL,false,NULL,NULL,false), 'not_found');
+DO $$ BEGIN ASSERT (SELECT deposit_cents = 109950 AND deposit_paid AND balance_due IS NULL AND NOT balance_paid FROM public.houses WHERE id = current_setting('test.ih')::uuid), 'betaling opgeslagen, zonder bedrag geen datum of vinkje'; END $$;
+RESET ROLE; UPDATE public.profiles SET role = :'oude_rol' WHERE id = :'lid'; SET ROLE authenticated;
+
 -- Een nieuw account zonder familiecode ziet en kan niets
 RESET ROLE;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000009','z','{"username":"vreemde"}');
@@ -508,14 +531,18 @@ SELECT pg_temp.expect('gast wist', public.delete_trip_item(:'prei'), 'not_allowe
 SELECT pg_temp.expect('gast huisinfo', public.save_house_info(:'ih'), 'not_allowed');
 SELECT pg_temp.expect('gast bonnetje', public.add_receipt(gen_random_uuid(), gen_random_uuid()), 'not_allowed');
 SELECT pg_temp.expect('gast bijnaam', public.set_house_nickname(:'ih','x'), 'not_allowed');
+SELECT pg_temp.expect('gast hartje', public.set_house_vote(:'ih', true), 'not_allowed');
+SELECT pg_temp.expect('gast betaling', public.save_house_payments(:'ih',5,NULL,false,NULL,NULL,false), 'not_allowed');
 SELECT pg_temp.expect('gast quizstand', public.trip_quiz_scores(:'trip'), 'not_allowed');
-DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_items) + (SELECT count(*) FROM public.houses) = 0, 'gast ziet niets'; END $$;
+DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_items) + (SELECT count(*) FROM public.houses) + (SELECT count(*) FROM public.house_votes) = 0, 'gast ziet niets'; END $$;
 
 -- Zonder account: helemaal niets
 RESET ROLE; SET ROLE anon;
 DO $$ BEGIN
   BEGIN PERFORM * FROM public.trip_rooms; RAISE EXCEPTION 'anon leest kamers'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM * FROM public.persons; RAISE EXCEPTION 'anon leest'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM * FROM public.house_votes; RAISE EXCEPTION 'anon leest hartjes'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM public.set_house_vote(gen_random_uuid(), true); RAISE EXCEPTION 'anon stemt'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.join_family('x'); RAISE EXCEPTION 'anon voert uit'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 \echo ALLES OK

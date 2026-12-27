@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
-import { matchPath, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { matchPath, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import BottomBar from './components/BottomBar'
 import Layout from './components/Layout'
 import LoadingScreen from './components/LoadingScreen'
@@ -40,10 +40,14 @@ function Message({ title, text, logout }: { title: string; text: string; logout?
 // Startpagina: wie nog geen gezin heeft, kiest eerst zijn naam (als er nog namen vrij zijn)
 function Home() {
   const { me, persons, profiles } = useFamily()
+  const { hash, search } = useLocation()
   const [skipped, setSkipped] = useState(() => sessionStorage.getItem('claim-skipped') === '1')
   const navigate = useNavigate()
+  // Gedeelde links gaan via de startpagina: alleen daarvan kan WhatsApp een voorbeeld laten zien
+  const trip = new URLSearchParams(search).get('reis')
   const claimed = new Set(profiles.map((p) => p.person_id))
   const canClaim = !me.household_id && persons.some((p) => isActive(p) && !p.is_child && !claimed.has(p.id))
+  if (trip && (!canClaim || skipped)) return <Navigate to={`/reis/${encodeURIComponent(trip)}${hash}`} replace />
   if (!canClaim || skipped) return <TripsPage />
   return (
     <ClaimPage

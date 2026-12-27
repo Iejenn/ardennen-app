@@ -26,7 +26,7 @@ export default function ActivitiesPage() {
       {next && activities.length > 0 && (
         <>
           <p className="muted small">Tik op het hartje als je er zin in hebt. Stemmen tellen voor <Link to={`/reis/${next.id}#agenda`}>{next.name}</Link>; daar plan je ze ook in.</p>
-          <WhatsAppShare path="uitjes" text={`Hoi familie! Kunnen jullie in de app nog een hartje geven aan de uitjes waar je zin in hebt? Het is voor ${next.name}.`} />
+          <p><WhatsAppShare path="uitjes" text={`Hoi familie! Kunnen jullie in de app nog een hartje geven aan de uitjes waar je zin in hebt? Het is voor ${next.name}.`} /></p>
         </>
       )}
       {open === 'new' && <div className="card"><ActivityForm onDone={() => setOpen(null)} /></div>}

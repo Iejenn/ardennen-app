@@ -179,6 +179,15 @@ tr.next-family td { border-top: 3px solid var(--border); }
 .stats-3 { grid-template-columns: repeat(3, 1fr); }
 .stats-4 { grid-template-columns: repeat(4, 1fr); }
 
+.house-heart { display: flex; align-items: center; gap: 6px; }
+.house-heart .heart { flex-shrink: 0; margin: 0 0 0 -8px; }
+.payments { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.payments li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.payments .btn { flex-shrink: 0; }
+.share-row { margin-top: 12px; }
+.or { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+
 /* ---------- agenda ---------- */
 /* De week onder elkaar: links de dag, rechts wat er gepland is */
 .week, .ideas { list-style: none; margin: 0; padding: 4px 16px; }

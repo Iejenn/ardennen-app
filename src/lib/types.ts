@@ -75,7 +75,16 @@ export type House = {
   wifi_password?: string | null
   info?: string | null
   nickname?: string | null // ontbreekt zolang 017 niet gedraaid is
+  // Betalingen aan de verhuurder; ontbreken zolang 019 niet gedraaid is
+  deposit_cents?: number | null
+  deposit_due?: string | null
+  deposit_paid?: boolean
+  balance_cents?: number | null
+  balance_due?: string | null
+  balance_paid?: boolean
 }
+
+export type HouseVote = { house_id: string; profile_id: string }
 
 export type HouseFacility = { house_id: string; facility_id: string }
 

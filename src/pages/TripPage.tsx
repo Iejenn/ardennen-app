@@ -10,6 +10,7 @@ import RoomShare from '../components/RoomShare'
 import Segmented from '../components/Segmented'
 import TripLists from '../components/TripLists'
 import TripForm from '../components/TripForm'
+import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
@@ -31,6 +32,7 @@ export default function TripPage() {
   const [tab, setTab] = useState<Tab>(() => {
     if (location.hash === '#agenda' && plans) return 'agenda'
     if (location.hash === '#kosten') return 'costs'
+    if (location.hash === '#huizen') return 'houses'
     if (location.hash === '#fotos' && photos) return 'photos'
     return 'people'
   })
@@ -193,6 +195,14 @@ function Responses({ trip, persons }: { trip: Trip; persons: Person[] }) {
             return names.length > 0 && <p key={h.id}>{h.name}: {names.join(', ')}</p>
           })}
         </details>
+      )}
+      {pending.length > 0 && trip.ends_on >= today() && (
+        <p className="share-row">
+          <WhatsAppShare
+            path={`?reis=${trip.id}`}
+            text={`Hoi familie! Gaan jullie mee naar ${trip.name}? (${formatRange(trip.starts_on, trip.ends_on)})\nVul het${trip.reply_by && trip.reply_by >= today() ? ` uiterlijk ${formatDay(trip.reply_by)}` : ''} in de app in. Eén iemand kan het voor het hele gezin doen.\n\nNog geen antwoord van: ${pending.map((p) => p.name).join(', ')}.\n`}
+          />
+        </p>
       )}
     </section>
   )

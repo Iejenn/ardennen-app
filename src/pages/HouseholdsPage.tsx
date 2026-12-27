@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import FamilyCards from '../components/FamilyCards'
 import { FormerMembers, removeText, StopForm } from '../components/FormerMembers'
 import MoveForm from '../components/MoveForm'
+import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { count } from '../lib/format'
@@ -42,9 +43,32 @@ export default function HouseholdsPage() {
         </>
       )}
       {adding && <HouseholdForm onDone={() => setAdding(false)} />}
+      {own.length > 0 && <Invite />}
       <FamilyCards households={shown} ownId={me.household_id}>{(h) => <HouseholdRow household={h} />}</FamilyCards>
       <FormerMembers />
     </>
+  )
+}
+
+// Wie nog geen account heeft, met een kant-en-klare uitnodiging. De familiecode staat er bewust niet in.
+function Invite() {
+  const { persons, profiles } = useFamily()
+  const linked = new Set(profiles.map((p) => p.person_id))
+  const adults = persons.filter((p) => isActive(p) && !p.is_child)
+  const missing = adults.filter((p) => !linked.has(p.id))
+  if (!missing.length) return null
+  return (
+    <section className="card">
+      <h2>{adults.length - missing.length} van de {adults.length} volwassenen in de app</h2>
+      <p className="muted small">Nog niet: {missing.map((p) => p.name).join(', ')}.</p>
+      <p>
+        <WhatsAppShare
+          path=""
+          label="Uitnodigen via WhatsApp"
+          text={'Hoi familie! We plannen de Ardennen nu in onze eigen app: huizen, uitjes, kosten en foto\'s op één plek.\n\nZo doe je mee:\n1. Open de link onderaan\n2. Tik op *Account maken*\n3. Vul de familiecode in (nog niet? vraag er even om)\n4. Kies je naam\n5. Tik onderaan op *Zet op startscherm*\n'}
+        />
+      </p>
+    </section>
   )
 }
 

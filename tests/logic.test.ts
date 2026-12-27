@@ -1,3 +1,4 @@
+import { dueSoon, paymentsOf } from '../src/lib/payments.ts'
 import { shopRows, splitItems, suggestions } from '../src/lib/lists.ts'
 import { isFormer, tripHouseholds, tripPersons, familyBranches, withDescendants } from '../src/lib/members.ts'
 import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
@@ -277,4 +278,13 @@ test('slaapplekken: ook sites die over gasten praten', () => {
   assert.equal(parsePage({ data: '"occupancy":{"@type":"QuantitativeValue","maxValue":20}', text: 'voor 2 personen' }).sleeps, '20')
   assert.equal(parsePage({ text: 'Vakantiehuis voor 22 personen. Bekijk ook: 2 slaapkamers' }).bedrooms, '')
   assert.equal(parsePage({ text: 'Vakantiehuis voor 22 personen. Slaapkamer 1 en Slaapkamer 2' }).bedrooms, '') // liever leeg dan fout
+})
+
+test('huis betalen: herinneren vanaf 30 dagen, tot het betaald is', () => {
+  const house = { deposit_cents: 5000, deposit_due: '2027-02-01', deposit_paid: false, balance_cents: 9000, balance_due: null } as never
+  assert.equal(paymentsOf({} as never).length, 0) // 019 nog niet gedraaid
+  assert.equal(dueSoon(house, '2027-01-01').length, 0)
+  assert.equal(dueSoon(house, '2027-01-02')[0].label, 'Aanbetaling')
+  assert.equal(dueSoon(house, '2027-03-01').length, 1) // te laat blijft staan; zonder datum geen herinnering
+  assert.equal(dueSoon({ ...(house as object), deposit_paid: true } as never, '2027-01-20').length, 0)
 })

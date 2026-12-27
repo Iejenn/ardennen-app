@@ -4,8 +4,9 @@ import TripForm from '../components/TripForm'
 import TripMap from '../components/TripMap'
 import TripMemory from '../components/TripMemory'
 import { useFamily } from '../lib/family'
-import { count, countdown, daysBetween, formatRange, replyTime, today } from '../lib/format'
+import { cents, count, countdown, daysBetween, formatDay, formatRange, replyTime, today } from '../lib/format'
 import { tripPersons } from '../lib/members'
+import { dueSoon } from '../lib/payments'
 import type { ParticipationStatus, Trip } from '../lib/types'
 
 export default function TripsPage() {
@@ -44,15 +45,22 @@ export default function TripsPage() {
 
 // Wat er met uitgaven moet gebeuren: goedkeuren, of je eigen afgewezen uitgave aanpassen
 function CostNotices() {
-  const { me, canApprove, profiles, trips, expenses } = useFamily()
+  const { me, canApprove, profiles, trips, expenses, houses } = useFamily()
   // Is er een penningmeester, dan hoeft de beheerder er niet steeds aan herinnerd te worden
   const mine = me.role === 'penningmeester' || (canApprove && !profiles.some((p) => p.role === 'penningmeester' && !p.blocked))
   return trips.map((t) => {
     const own = expenses.filter((e) => e.trip_id === t.id)
     const pending = mine ? own.filter((e) => e.status === 'pending').length : 0
     const rejected = own.filter((e) => e.status === 'rejected' && e.added_by === me.id).length
+    const house = houses.find((h) => h.trip_id === t.id && h.chosen)
+    const due = canApprove && house && t.ends_on >= today() ? dueSoon(house) : []
     return (
       <Fragment key={t.id}>
+        {due.map((p) => (
+          <p key={p.kind} className="notice">
+            <Link to={`/reis/${t.id}#huizen`}>{p.label} van {cents(p.amount)}</Link> voor {t.name} {p.due! < today() ? 'had betaald moeten zijn op' : 'moet betaald zijn op'} {formatDay(p.due!)}.
+          </p>
+        ))}
         {pending > 0 && <p className="notice"><Link to={`/reis/${t.id}#kosten`}>{count(pending, 'uitgave', 'uitgaven')} goedkeuren</Link> voor {t.name}.</p>}
         {rejected > 0 && <p className="notice"><Link to={`/reis/${t.id}#kosten`}>{count(rejected, 'uitgave', 'uitgaven')} van jou</Link> bij {t.name} {rejected === 1 ? 'is' : 'zijn'} niet goedgekeurd.</p>}
       </Fragment>

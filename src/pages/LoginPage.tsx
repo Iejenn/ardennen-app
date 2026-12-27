@@ -51,9 +51,10 @@ export default function LoginPage() {
         )}
         <PasswordField label="Wachtwoord" value={password} isNew={register} onChange={setPassword} />
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Even geduld…' : register ? 'Registreren' : 'Inloggen'}</button>
-        <button type="button" className="btn btn-link" onClick={() => { setRegister(!register); setError(null) }}>
-          {register ? 'Al een account? Log in' : 'Nog geen account? Registreer'}
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Even geduld…' : register ? 'Account maken' : 'Inloggen'}</button>
+        {!register && <p className="or"><span>Nieuw hier?</span></p>}
+        <button type="button" className={register ? 'btn btn-link' : 'btn'} onClick={() => { setRegister(!register); setError(null) }}>
+          {register ? 'Al een account? Log in' : 'Account maken'}
         </button>
       </form>
     </div>

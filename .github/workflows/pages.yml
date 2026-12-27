@@ -27,14 +27,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: npm run build
         env:
+          VITE_SITE_URL: ${{ steps.pages.outputs.base_url }}
           # Publieke waarden (ze staan toch in de browser); de beveiliging zit in de database.
           # Zet hier nooit een sb_secret_- of service_role-key neer.
           VITE_SUPABASE_URL: https://oteaguqauimzsijfoaih.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_2JLPDkYHCVsiOxEOlaPM5w_I4taYI1-
       # GitHub kent alleen echte bestanden: bij verversen van bijv. /reis/… toont het 404.html, en dat is dan de app
-      - run: cp dist/index.html dist/404.html
+      # De pagina's die we delen krijgen een echt bestand: bij een 404 toont WhatsApp geen voorbeeld
+      - run: for p in 404 wensen uitjes; do cp dist/index.html dist/$p.html; done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

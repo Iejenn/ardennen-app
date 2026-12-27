@@ -6,7 +6,7 @@ import { today } from './format'
 import { isActive } from './members'
 import { loadSaved, save as keep } from './saved'
 import { reasonText, rpc, supabase, type RpcResult } from './supabase'
-import type { Activity, ActivityVote, Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Photo, Plan, Profile, Receipt, Room, RoomMember, Trip, TripItem, Vote, UsefulLink } from './types'
+import type { Activity, ActivityVote, Expense, ExpenseShare, Facility, House, HouseFacility, HouseVote, Household, Participation, Person, Photo, Plan, Profile, Receipt, Room, RoomMember, Trip, TripItem, Vote, UsefulLink } from './types'
 
 // Alle familiegegevens in één keer. Het gaat om een paar honderd rijen, dus alles
 // opnieuw laden na een wijziging is eenvoudiger dan alles apart bijhouden.
@@ -30,6 +30,7 @@ type Data = {
   photos: Photo[] | null // null = 010 is nog niet gedraaid
   items: TripItem[] | null // null = 013 is nog niet gedraaid
   receipts: Receipt[] | null // null = 018 is nog niet gedraaid
+  houseVotes: HouseVote[] | null // null = 019 is nog niet gedraaid
   links: UsefulLink[] | null // null = 016 is nog niet gedraaid
 }
 
@@ -70,13 +71,14 @@ async function fetchAll(): Promise<Data | null> {
     supabase.from('trip_items').select('*').order('created_at'),
     supabase.from('games').select('*').order('name'),
     supabase.from('expense_receipts').select('*').order('created_at'),
+    supabase.from('house_votes').select('*'),
   ])
   // Alles is al onderweg, dus dit is één keer wachten in plaats van twee
-  const [results, [rooms, members, plans, activities, activityVotes, photos, items, links, receipts]] = await Promise.all([required, optional])
+  const [results, [rooms, members, plans, activities, activityVotes, photos, items, links, receipts, houseVotes]] = await Promise.all([required, optional])
   if (results.some((r) => r.error)) return null
   const [profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares] =
     results.map((r) => r.data) as unknown[]
-  return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares, rooms: rooms.data ?? [], roomMembers: members.data ?? [], plans: plans.data, activities: activities.data, activityVotes: activityVotes.data ?? [], photos: photos.data, items: items.data, links: links.data, receipts: receipts.data } as Data
+  return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares, rooms: rooms.data ?? [], roomMembers: members.data ?? [], plans: plans.data, activities: activities.data, activityVotes: activityVotes.data ?? [], photos: photos.data, items: items.data, links: links.data, receipts: receipts.data, houseVotes: houseVotes.data } as Data
 }
 
 // Stemmen van wie niet meer meegaat of geen toegang meer heeft, sturen de keuze voor nieuwe reizen niet.
@@ -89,6 +91,7 @@ function withoutFormerVotes(data: Data, meId: string): Data {
   return {
     ...data,
     votes: data.votes.filter((v) => !gone.has(v.profile_id)),
+    houseVotes: data.houseVotes?.filter((v) => !gone.has(v.profile_id)) ?? null,
     activityVotes: data.activityVotes.filter((v) => !gone.has(v.profile_id) || !upcoming.has(v.trip_id)),
   }
 }

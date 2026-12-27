@@ -8,8 +8,11 @@ import { rpc } from '../lib/supabase'
 import { facilityScores, rateHouse } from '../lib/rating'
 import { peakNeeds, type Needs } from '../lib/rooms'
 import type { House, Trip } from '../lib/types'
+import HouseHeart from './HouseHeart'
 import HouseInfo from './HouseInfo'
 import HouseNickname from './HouseNickname'
+import HousePayments from './HousePayments'
+import WhatsAppShare from './WhatsAppShare'
 
 type Props = { trip: Trip; needs: Needs; pets: number; householdIds: Set<string> }
 
@@ -51,11 +54,23 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
       (b.score ?? 0) - (a.score ?? 0))
 
   const chosen = houses.find((h) => h.trip_id === trip.id && h.chosen)
+  const past = trip.ends_on < today()
+
+  // *vet* is opmaak van WhatsApp zelf
+  const shareText = (house: House) => [
+    chosen?.id === house.id ? `Dit wordt ons huis voor ${trip.name}:` : `Wat vinden jullie van dit huis voor ${trip.name}?`,
+    `*${house.name}*`,
+    [count(house.bedrooms, 'slaapkamer', 'slaapkamers'), house.bathrooms && count(house.bathrooms, 'badkamer', 'badkamers'), count(house.sleeps, 'slaapplek', 'slaapplekken')].filter(Boolean).join(', '),
+    house.price !== null && `${euro(house.price)}${possible > 0 ? ` (${perPerson(house.price)})` : ''}`,
+    house.url,
+    chosen ? '\nMeer in de app:' : '\nGeef een hartje in de app:',
+  ].filter(Boolean).join('\n')
 
   return (
     <section>
       {/* address ontbreekt zolang 013 niet gedraaid is */}
       {chosen && 'address' in chosen && <HouseInfo key={chosen.id} house={chosen} />}
+      {chosen && !past && 'deposit_cents' in chosen && <HousePayments key={`pay-${chosen.id}`} house={chosen} />}
       <div className="page-head">
         <h2>Huizen</h2>
         {editing !== 'new' && <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Huis toevoegen</button>}
@@ -96,8 +111,10 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
             {problems.length > 0 && <p className="error">Past niet: {problems.join(', ')}.</p>}
             {missingMusts.length > 0 && <p className="small">Mist (iemand vindt dit een must): {missingMusts.join(', ')}.</p>}
             {house.notes && <p className="notes">{house.notes}</p>}
+            {!past && !chosen && <HouseHeart house={house} />}
             <div className="actions">
               {house.url && <a className="btn btn-small" href={house.url} target="_blank" rel="noopener noreferrer">Bekijk huis</a>}
+              {!past && <WhatsAppShare label="Delen" text={shareText(house)} path={`?reis=${trip.id}#huizen`} />}
               {isAdmin && (
                 <button className="btn btn-small" onClick={() => void save('choose_house', { p_id: house.id, p_chosen: !house.chosen })}>
                   {house.chosen ? 'Keuze intrekken' : 'Kiezen'}
