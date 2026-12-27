@@ -15,7 +15,7 @@ en wie betaalt wat. React + TypeScript + Vite, Supabase als database, GitHub Pag
    gebruikersnamen, geen echte e-mailadressen) en laat registreren aan.
 3. **SQL Editor:** plak `supabase/001_schema.sql` en draai het. Het bestand eindigt op `ROLLBACK;`, dus dit is
    een proefrun. Geen fouten? Verander de laatste regel in `COMMIT;` en draai het opnieuw.
-   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql`, `006_house_photo.sql`, `007_read_house_page.sql`, `008_agenda.sql`, `009_rename_facility.sql`, `010_trip_photos.sql`, `011_former_members_and_quiz.sql`, `012_family_tree.sql`, `013_lists_and_house_info.sql`, `014_treasurer.sql`, `015_reset_password.sql` en `016_games.sql` (slaan meteen op).
+   Draai daarna `supabase/002_reply_and_join.sql`, `003_claim_person.sql`, `004_share_room.sql`, `005_bathrooms.sql`, `006_house_photo.sql`, `007_read_house_page.sql`, `008_agenda.sql`, `009_rename_facility.sql`, `010_trip_photos.sql`, `011_former_members_and_quiz.sql`, `012_family_tree.sql`, `013_lists_and_house_info.sql`, `014_treasurer.sql`, `015_reset_password.sql`, `016_games.sql` en `017_house_nickname.sql` (slaan meteen op).
 4. **`.github/workflows/pages.yml`:** vul de project-URL en de *publishable* key in (nooit de secret of
    service_role key).
 5. **GitHub → Settings → Pages → Source: GitHub Actions.** Elke push naar `main` zet de app online.
@@ -76,7 +76,7 @@ sed 's/^ROLLBACK;/COMMIT;/' supabase/001_schema.sql | psql -d ardennen_test
 psql -d ardennen_test -f supabase/002_reply_and_join.sql
 psql -d ardennen_test -f supabase/003_claim_person.sql -f supabase/004_share_room.sql -f supabase/005_bathrooms.sql
 # 006 heeft lokaal de extensie pgsql-http nodig (op Supabase al aanwezig)
-psql -d ardennen_test -f supabase/006_house_photo.sql -f supabase/007_read_house_page.sql -f supabase/008_agenda.sql -f supabase/009_rename_facility.sql -f supabase/010_trip_photos.sql -f supabase/011_former_members_and_quiz.sql -f supabase/012_family_tree.sql -f supabase/013_lists_and_house_info.sql -f supabase/014_treasurer.sql -f supabase/015_reset_password.sql -f supabase/016_games.sql
+psql -d ardennen_test -f supabase/006_house_photo.sql -f supabase/007_read_house_page.sql -f supabase/008_agenda.sql -f supabase/009_rename_facility.sql -f supabase/010_trip_photos.sql -f supabase/011_former_members_and_quiz.sql -f supabase/012_family_tree.sql -f supabase/013_lists_and_house_info.sql -f supabase/014_treasurer.sql -f supabase/015_reset_password.sql -f supabase/016_games.sql -f supabase/017_house_nickname.sql
 psql -d ardennen_test -f tests/database.sql   # eindigt met ALLES OK
 ```
 

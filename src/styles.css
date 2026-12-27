@@ -488,6 +488,9 @@ button.chip:is(.is-yes, .is-maybe)[aria-expanded='true'] { box-shadow: 0 0 0 2px
 
 /* ---------- kosten ---------- */
 .review { flex-basis: 100%; }
+.nickname { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; }
+.nickname span { font-style: italic; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+.nickname-big { font-size: 1.15rem; font-style: italic; overflow-wrap: anywhere; }
 .steppers { margin: 6px 0; }
 .stepper { display: flex; align-items: center; padding: 3px 0; }
 .stepper + .stepper { border-top: 1px solid var(--border); }

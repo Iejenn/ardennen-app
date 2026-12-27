@@ -88,7 +88,7 @@ function TripCard({ trip }: { trip: Trip }) {
         {!past && <div><dt>Nog open</dt><dd>{pending.length}</dd></div>}
       </dl>
       {chosen ? (
-        <p className="small">Huis: <strong>{chosen.name}</strong></p>
+        <p className="small">Huis: <strong>{chosen.nickname ? `“${chosen.nickname}”` : chosen.name}</strong></p>
       ) : !past && (
         <p className="muted small">
           {tripHouses.length ? `${count(tripHouses.length, 'huis', 'huizen')} op de lijst, nog niets gekozen` : 'Nog geen huizen toegevoegd'}

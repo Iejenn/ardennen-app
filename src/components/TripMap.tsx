@@ -98,7 +98,7 @@ function SpotCard({ spot }: { spot: Spot }) {
             <Link to={`/reis/${trip.id}`}>
               <strong>{kind === 'option' ? house!.name : trip.name}</strong>
               <span className="muted small">
-                {kind === 'option' ? `Niet gekozen voor ${trip.name}` : `${formatRange(trip.starts_on, trip.ends_on)}${house ? ` · ${house.name}` : ''}`}
+                {kind === 'option' ? `Niet gekozen voor ${trip.name}` : `${formatRange(trip.starts_on, trip.ends_on)}${house ? ` · ${house.nickname || house.name}` : ''}`}
               </span>
             </Link>
           </li>

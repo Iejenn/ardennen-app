@@ -78,7 +78,7 @@ export default function RecapPage() {
         <section className="card">
           {house.image_url && <img className="house-photo" src={house.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true }} />}
           <h2>Hier sliepen we</h2>
-          <p><strong>{house.name}</strong><br /><span className="muted small">{count(house.bedrooms, 'slaapkamer', 'slaapkamers')}, {count(house.sleeps, 'slaapplek', 'slaapplekken')}</span></p>
+          <p>{house.nickname && <><strong className="nickname-big">“{house.nickname}”</strong><br /></>}<strong>{house.name}</strong><br /><span className="muted small">{count(house.bedrooms, 'slaapkamer', 'slaapkamers')}, {count(house.sleeps, 'slaapplek', 'slaapplekken')}</span></p>
         </section>
       )}
       {done.length > 0 && <Moments title="Dit deden we">{done.map((p) => <li key={p.id}><strong>🥾 {p.title}</strong><span className="muted small">{formatDay(p.day)}</span></li>)}</Moments>}

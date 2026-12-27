@@ -74,6 +74,7 @@ export type House = {
   wifi_name?: string | null
   wifi_password?: string | null
   info?: string | null
+  nickname?: string | null // ontbreekt zolang 017 niet gedraaid is
 }
 
 export type HouseFacility = { house_id: string; facility_id: string }

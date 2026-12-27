@@ -9,6 +9,7 @@ import { facilityScores, rateHouse } from '../lib/rating'
 import { peakNeeds, type Needs } from '../lib/rooms'
 import type { House, Trip } from '../lib/types'
 import HouseInfo from './HouseInfo'
+import HouseNickname from './HouseNickname'
 
 type Props = { trip: Trip; needs: Needs; pets: number; householdIds: Set<string> }
 
@@ -85,6 +86,8 @@ export default function HouseList({ trip, needs, pets, householdIds }: Props) {
                 {score === null ? <span className="muted small">Nog geen stemmen</span> : <><strong>{score}%</strong><span className="small">match</span></>}
               </div>
             </div>
+            {/* Alleen voor huizen waar je echt (geweest) bent */}
+            {house.chosen && house.nickname !== undefined && <HouseNickname house={house} />}
             {score !== null && <div className="bar" aria-hidden="true"><span style={{ width: `${score}%` }} /></div>}
             {house.price !== null && possible > 0 && <p className="small">{perPerson(house.price)}</p>}
             {house.bathrooms && needs.people > 0 ? (

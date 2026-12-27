@@ -355,6 +355,12 @@ SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
 SELECT pg_temp.expect('huisinfo', public.save_house_info(:'ih','Dorpsstraat 1','16:00','10:00','wifi',' geheim ',''), 'ok');
 SELECT pg_temp.expect('te lang', public.save_house_info(:'ih',repeat('x',201)), 'invalid_input');
 SELECT pg_temp.expect('geen huis', public.save_house_info(gen_random_uuid()), 'not_found');
+SELECT pg_temp.expect('bijnaam', public.set_house_nickname(:'ih',' Het kasteel '), 'ok');
+SELECT pg_temp.expect('bijnaam te lang', public.set_house_nickname(:'ih',repeat('x',81)), 'invalid_input');
+SELECT pg_temp.expect('bijnaam geen huis', public.set_house_nickname(gen_random_uuid(),'x'), 'not_found');
+DO $$ BEGIN ASSERT (SELECT count(*) = 1 FROM public.houses WHERE nickname = 'Het kasteel'), 'bijnaam bewaard'; END $$;
+SELECT pg_temp.expect('bijnaam weg', public.set_house_nickname(:'ih',' '), 'ok');
+DO $$ BEGIN ASSERT NOT EXISTS (SELECT 1 FROM public.houses WHERE nickname IS NOT NULL), 'bijnaam gewist'; END $$;
 DO $$ BEGIN
   ASSERT (SELECT wifi_password = 'geheim' AND info IS NULL AND check_in = '16:00' FROM public.houses WHERE name = 'Infohuis'), 'huisinfo bewaard';
   ASSERT (SELECT sum((public.trip_quiz_scores(id)->'scores'->0->>'played')::int) FROM public.trips) > 0, 'quizstand per reis';
@@ -468,6 +474,7 @@ SELECT pg_temp.expect('gast lijst', public.add_trip_items(:'trip','shop',ARRAY['
 SELECT pg_temp.expect('gast vinkt', public.set_trip_item(:'prei', true), 'not_allowed');
 SELECT pg_temp.expect('gast wist', public.delete_trip_item(:'prei'), 'not_allowed');
 SELECT pg_temp.expect('gast huisinfo', public.save_house_info(:'ih'), 'not_allowed');
+SELECT pg_temp.expect('gast bijnaam', public.set_house_nickname(:'ih','x'), 'not_allowed');
 SELECT pg_temp.expect('gast quizstand', public.trip_quiz_scores(:'trip'), 'not_allowed');
 DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_items) + (SELECT count(*) FROM public.houses) = 0, 'gast ziet niets'; END $$;
 
