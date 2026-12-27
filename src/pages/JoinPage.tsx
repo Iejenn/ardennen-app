@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
-import { reasonText, rpc, supabase } from '../lib/supabase'
+import { logout, reasonText, rpc } from '../lib/supabase'
 
 // Nieuwe accounts zien niets tot ze de familiecode invullen
 export default function JoinPage() {
@@ -11,6 +11,7 @@ export default function JoinPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    setError(null)
     setBusy(true)
     const result = await rpc('join_family', { p_code: code })
     setBusy(false)
@@ -29,7 +30,7 @@ export default function JoinPage() {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={busy}>Meedoen</button>
-        <button type="button" className="btn btn-link" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>
+        <button type="button" className="btn btn-link" onClick={() => void logout()}>Uitloggen</button>
       </form>
     </div>
   )

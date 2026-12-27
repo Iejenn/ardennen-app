@@ -51,6 +51,15 @@ function UserRow({ user }: { user: Profile }) {
     const result = await save('admin_reset_password', { p_user_id: user.id })
     if (result.ok) setTemporary(String(result.password))
   }
+  async function toggleBlocked() {
+    if (user.blocked || await ask(`${user.display_name} blokkeren? Diegene kan dan niet meer in de app, tot je het weer terugzet.`, 'Blokkeren')) update({ blocked: !user.blocked })
+  }
+  // Een lijst verschuift zo onder je duim; bij deze twee rollen wil je dat niet per ongeluk
+  async function changeRole(role: Role) {
+    if (role === 'beheerder' && !await ask(`${user.display_name} beheerder maken? Die kan dan alles aanpassen en verwijderen.`)) return
+    if (role === 'gast' && !await ask(`${user.display_name} gast maken? Die ziet dan niets meer, tot die de familiecode weer invult.`)) return
+    update({ role })
+  }
   const update = (change: Partial<Profile>) => {
     const next = { ...user, ...change }
     void save('admin_update_user', { p_user_id: user.id, p_role: next.role, p_blocked: next.blocked, p_household_id: next.household_id })
@@ -67,10 +76,10 @@ function UserRow({ user }: { user: Profile }) {
           <option value="">Geen gezin</option>
           {households.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
         </select>
-        <select aria-label={`Rol van ${user.display_name}`} value={user.role} disabled={self} onChange={(e) => update({ role: e.target.value as Role })}>
+        <select aria-label={`Rol van ${user.display_name}`} value={user.role} disabled={self} onChange={(e) => void changeRole(e.target.value as Role)}>
           {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        {!self && <button className="btn btn-small btn-danger" onClick={() => update({ blocked: !user.blocked })}>{user.blocked ? 'Deblokkeren' : 'Blokkeren'}</button>}
+        {!self && <button className="btn btn-small btn-danger" onClick={() => void toggleBlocked()}>{user.blocked ? 'Deblokkeren' : 'Blokkeren'}</button>}
         {!self && 'must_change_password' in user && <button className="btn btn-small" aria-label={`Nieuw wachtwoord voor ${user.display_name}`} onClick={() => void resetPassword()}>Nieuw wachtwoord</button>}
       </div>
       {temporary && (

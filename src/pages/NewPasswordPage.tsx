@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import PasswordField from '../components/PasswordField'
 import { useAuth } from '../lib/auth'
-import { reasonText, rpc, supabase } from '../lib/supabase'
+import { logout, reasonText, rpc, supabase } from '../lib/supabase'
 
 // Na een reset door de beheerder: eerst zelf een wachtwoord kiezen, dan pas verder
 export default function NewPasswordPage() {
@@ -13,6 +13,7 @@ export default function NewPasswordPage() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (password.length < 8) return setError(reasonText('bad_password'))
+    setError(null)
     setBusy(true)
     const result = await rpc('choose_password', { p_password: password })
     if (result.ok) await refreshProfile()
@@ -33,7 +34,7 @@ export default function NewPasswordPage() {
         <p className="muted small">Onthoud het of schrijf het op voordat je opslaat.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Even geduld…' : 'Opslaan en verder'}</button>
-        <button type="button" className="btn btn-link" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>
+        <button type="button" className="btn btn-link" onClick={() => void logout()}>Uitloggen</button>
       </form>
     </div>
   )

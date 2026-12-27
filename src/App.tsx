@@ -6,7 +6,7 @@ import LoadingScreen from './components/LoadingScreen'
 import { useAuth } from './lib/auth'
 import { FamilyProvider, useFamily } from './lib/family'
 import { isActive } from './lib/members'
-import { supabase, supabaseConfigured } from './lib/supabase'
+import { logout as signOut, supabaseConfigured } from './lib/supabase'
 import ActivitiesPage from './pages/ActivitiesPage'
 import AdminPage from './pages/AdminPage'
 import ClaimPage from './pages/ClaimPage'
@@ -31,7 +31,7 @@ function Message({ title, text, logout }: { title: string; text: string; logout?
       <div className="card">
         <h1>{title}</h1>
         <p>{text}</p>
-        {logout && <button className="btn" onClick={() => void supabase.auth.signOut()}>Uitloggen</button>}
+        {logout && <button className="btn" onClick={() => void signOut()}>Uitloggen</button>}
       </div>
     </div>
   )
@@ -63,6 +63,7 @@ function Home() {
 export default function App() {
   const { session, profile, loading, offline } = useAuth()
   const { pathname, key } = useLocation()
+  const tripId = matchPath('/reis/:id/*', pathname)?.params.id
   const navigation = useNavigationType()
 
   // De browser herlaadt niet bij een andere pagina en onthoudt dus de scrollstand: begin zelf bovenaan.
@@ -92,8 +93,9 @@ export default function App() {
       <FamilyProvider me={profile}>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/reis/:id" element={<TripPage />} />
-          <Route path="/reis/:id/terugblik" element={<RecapPage />} />
+          {/* key: naar een andere reis is opnieuw beginnen. Anders blijft een open formulier staan en sla je het bij de verkeerde reis op */}
+          <Route path="/reis/:id" element={<TripPage key={tripId} />} />
+          <Route path="/reis/:id/terugblik" element={<RecapPage key={tripId} />} />
           <Route path="/wensen" element={<WishesPage />} />
           <Route path="/uitjes" element={<ActivitiesPage />} />
           <Route path="/fotoquiz" element={<QuizPage />} />

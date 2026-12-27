@@ -28,7 +28,7 @@ export default function BottomBar() {
       <div>
         {/* Een oude reis hoort bij Reizen */}
         {item('/', 'Reizen', MAP, pathname === '/' || (pathname.startsWith('/reis/') && pathname !== nextPath))}
-        {nextPath && item(nextPath, 'Volgende reis', TREE, pathname === nextPath)}
+        {nextPath && item(nextPath, next.starts_on <= today() ? 'Deze reis' : 'Volgende reis', TREE, pathname === nextPath)}
         {item('/fotoquiz', 'Fotoquiz', PHOTO, pathname === '/fotoquiz')}
         {links && item('/links', 'Links', CHAIN, pathname.startsWith('/links'))}
       </div>

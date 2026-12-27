@@ -54,7 +54,7 @@ export default function Agenda({ trip }: { trip: Trip }) {
     <section>
       <div className="page-head">
         <h2>Agenda</h2>
-        <span className="badge">{planned} van {evenings.length} avonden eten gepland</span>
+        {trip.ends_on >= today() && <span className="badge">{planned} van {evenings.length} avonden eten gepland</span>}
       </div>
       {/* Onder elkaar: zo past de hele week op één scherm */}
       <ul className="card week">
@@ -90,7 +90,7 @@ export default function Agenda({ trip }: { trip: Trip }) {
         </section>
       )}
       {activities && trip.ends_on >= today() && (
-        <p className="small"><Link to="/uitjes">{activities.length ? `Stemmen op de ${activities.length} uitjes` : 'Uitjes bedenken'}</Link></p>
+        <p className="small"><Link to="/uitjes">{activities.length ? `Stemmen op ${activities.length === 1 ? 'het uitje' : `de ${activities.length} uitjes`}` : 'Uitjes bedenken'}</Link></p>
       )}
       <p className="muted small">
         {trip.ends_on < today() ? 'Zo zag de week eruit.'
@@ -120,7 +120,7 @@ function useForecast(trip: Trip, place: string) {
   useEffect(() => {
     if (!inRange) return
     let active = true
-    fetchForecast(place).then((f) => active && setForecast(f)).catch(() => active && setFailed(true))
+    fetchForecast(place).then((f) => { if (active) { setForecast(f); setFailed(false) } }).catch(() => active && setFailed(true))
     return () => { active = false }
   }, [inRange, place])
   return { forecast, failed }
@@ -170,7 +170,7 @@ function PlanForm({ trip, days, editing, onDone }: { trip: Trip; days: string[];
 
   return (
     <form ref={box} className="form subform plan-form" onSubmit={(e) => void submit(e)}>
-      <h3>{plan ? 'Aanpassen' : kind === 'activity' ? 'Activiteit inplannen' : 'Eten inplannen'}</h3>
+      <h3>{plan ? `${kind === 'activity' ? 'Activiteit' : 'Eten'} aanpassen` : kind === 'activity' ? 'Activiteit inplannen' : 'Eten inplannen'}</h3>
       <div className="grid-2">
         <label>Soort
           <select value={kind} onChange={(e) => setKind(e.target.value as PlanKind)}>

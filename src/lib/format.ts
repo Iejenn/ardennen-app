@@ -12,6 +12,9 @@ export const today = () => new Date().toLocaleDateString('sv-SE') // sv-SE = YYY
 
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+// "A", "A en B", "A, B en C"
+export const listNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} en ${names.at(-1)}` : names.join())
+
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
 
 export const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10)

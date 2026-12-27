@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import LoadingScreen from '../components/LoadingScreen'
 import OfflinePage from '../pages/OfflinePage'
 import { useAuth } from './auth'
@@ -46,36 +46,53 @@ type FamilyState = Data & {
 
 const FamilyContext = createContext<FamilyState | null>(null)
 
+// De database geeft hooguit 1000 rijen per keer; zonder dit verdwijnen de nieuwste stilletjes.
+// De volgorde moet vast zijn (dus met een unieke kolom erbij), anders kan een rij tussen twee stukken wegvallen.
+const PAGE = 1000
+async function rows(table: string, ...order: string[]) {
+  const found: unknown[] = []
+  for (;;) {
+    let query = supabase.from(table).select('*')
+    for (const column of order) query = query.order(column)
+    const { data, error, status } = await query.range(found.length, found.length + PAGE - 1)
+    if (error) return { data: null, error, unreachable: status === 0 || status >= 500 }
+    found.push(...data)
+    if (data.length < PAGE) return { data: found, error: null, unreachable: false }
+  }
+}
+
 async function fetchAll(): Promise<Data | null> {
   const required = Promise.all([
-    supabase.from('profiles').select('*').order('display_name'),
-    supabase.from('households').select('*').order('name'),
-    supabase.from('persons').select('*').order('is_child').order('created_at'),
-    supabase.from('facilities').select('*').order('position').order('name'),
-    supabase.from('votes').select('*'),
-    supabase.from('trips').select('*').order('starts_on'),
-    supabase.from('participation').select('*'),
-    supabase.from('houses').select('*').order('created_at'),
-    supabase.from('house_facilities').select('*'),
-    supabase.from('expenses').select('*').order('created_at'),
-    supabase.from('expense_shares').select('*'),
+    rows('profiles', 'display_name', 'id'),
+    rows('households', 'name', 'id'),
+    rows('persons', 'is_child', 'created_at', 'id'),
+    rows('facilities', 'position', 'name', 'id'),
+    rows('votes', 'profile_id', 'facility_id'),
+    rows('trips', 'starts_on', 'id'),
+    rows('participation', 'trip_id', 'person_id'),
+    rows('houses', 'created_at', 'id'),
+    rows('house_facilities', 'house_id', 'facility_id'),
+    rows('expenses', 'created_at', 'id'),
+    rows('expense_shares', 'expense_id', 'household_id'),
   ])
   // Apart: ontbreken deze tabellen nog (004 of 008 niet gedraaid), dan werkt de rest gewoon
   const optional = Promise.all([
-    supabase.from('trip_rooms').select('*'),
-    supabase.from('trip_room_members').select('*'),
-    supabase.from('trip_plans').select('*'),
-    supabase.from('activities').select('*').order('name'),
-    supabase.from('activity_votes').select('*'),
-    supabase.from('trip_photos').select('*').order('created_at'),
-    supabase.from('trip_items').select('*').order('created_at'),
-    supabase.from('games').select('*').order('name'),
-    supabase.from('expense_receipts').select('*').order('created_at'),
-    supabase.from('house_votes').select('*'),
+    rows('trip_rooms', 'id'),
+    rows('trip_room_members', 'trip_id', 'person_id'),
+    rows('trip_plans', 'created_at', 'id'),
+    rows('activities', 'name', 'id'),
+    rows('activity_votes', 'trip_id', 'activity_id', 'profile_id'),
+    rows('trip_photos', 'created_at', 'id'),
+    rows('trip_items', 'created_at', 'id'),
+    rows('games', 'name', 'id'),
+    rows('expense_receipts', 'created_at', 'id'),
+    rows('house_votes', 'house_id', 'profile_id'),
   ])
   // Alles is al onderweg, dus dit is één keer wachten in plaats van twee
-  const [results, [rooms, members, plans, activities, activityVotes, photos, items, links, receipts, houseVotes]] = await Promise.all([required, optional])
-  if (results.some((r) => r.error)) return null
+  const [results, extra] = await Promise.all([required, optional])
+  // Hapert de verbinding even, dan is een onderdeel niet weg: liever de vorige stand laten staan
+  if (results.some((r) => r.error) || extra.some((r) => r.unreachable)) return null
+  const [rooms, members, plans, activities, activityVotes, photos, items, links, receipts, houseVotes] = extra
   const [profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares] =
     results.map((r) => r.data) as unknown[]
   return { profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares, rooms: rooms.data ?? [], roomMembers: members.data ?? [], plans: plans.data, activities: activities.data, activityVotes: activityVotes.data ?? [], photos: photos.data, items: items.data, links: links.data, receipts: receipts.data, houseVotes: houseVotes.data } as Data
@@ -105,8 +122,14 @@ export function FamilyProvider({ me, children }: { me: Profile; children: ReactN
   const [status, setStatus] = useState<'loading' | 'fresh' | 'failed'>('loading')
   const [error, setError] = useState<string | null>(null)
 
+  // Lopen er twee ladingen door elkaar, dan mag de oudste de nieuwste niet overschrijven
+  const started = useRef(0)
+  const shown = useRef(0)
   const reload = useCallback(async () => {
+    const turn = ++started.current
     const next = await fetchAll()
+    if (turn < shown.current) return
+    shown.current = turn
     setStatus(next ? 'fresh' : 'failed')
     if (!next) return
     const own = withoutFormerVotes(next, me.id)

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
@@ -46,6 +46,8 @@ export default function ActivitiesPage() {
 function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity; trip?: Trip; open: boolean; onToggle: () => void }) {
   const { me, isAdmin, profiles, plans, activityVotes, save } = useFamily()
   const [editing, setEditing] = useState(false)
+  // Dichtgeklapt (ook door een andere te openen): volgende keer niet meteen weer het formulier
+  useEffect(() => { if (!open) setEditing(false) }, [open])
   const votes = activityVotes.filter((v) => v.trip_id === trip?.id && v.activity_id === a.id)
   const mine = votes.some((v) => v.profile_id === me.id)
   const names = votes.map((v) => profiles.find((p) => p.id === v.profile_id)?.display_name ?? '?')
@@ -101,6 +103,7 @@ function ActivityForm({ activity, onDone }: { activity?: Activity; onDone: () =>
 
   return (
     <form className="form" onSubmit={submit}>
+      <h2>{activity ? 'Uitje aanpassen' : 'Nieuw uitje'}</h2>
       <label>Wat?<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="bijv. Kajakken op de Ourthe" required autoFocus /></label>
       <label>Link (mag leeg)<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]?://.*" /></label>
       <label>Opmerking (mag leeg)<input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="bijv. vanaf 6 jaar, € 20 p.p." /></label>

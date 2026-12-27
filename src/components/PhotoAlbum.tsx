@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
+import { count } from '../lib/format'
 import { photoLinks, photoPaths, removePhotoFiles, uploadPhoto } from '../lib/photos'
 import PhotoViewer, { ZoomPhoto } from './PhotoViewer'
 import type { Photo, Trip } from '../lib/types'
@@ -30,14 +31,20 @@ export default function PhotoAlbum({ trip }: { trip: Trip }) {
     if (files.length > MAX_AT_ONCE) return setMessage(`Je koos ${files.length} foto's, maar het kunnen er ${MAX_AT_ONCE} per keer zijn. Kies alleen je leukste.`)
     setMessage('')
     let failed = 0
+    let unreadable = 0 // geen foto, of een soort die deze telefoon niet kent
     // Eén voor één: een telefoon heeft weinig geheugen voor veel grote foto's tegelijk
     for (const [i, file] of files.entries()) {
       setProgress(`Foto ${i + 1} van ${files.length} uploaden…`)
-      if (!(await uploadPhoto(trip.id, file))) failed++
+      const result = await uploadPhoto(trip.id, file)
+      if (result === 'failed') failed++
+      if (result === 'unreadable') unreadable++
     }
     await reload()
     setProgress('')
-    if (failed) setMessage(`${failed} van ${files.length} niet gelukt. Controleer je internet en probeer die opnieuw.`)
+    setMessage([
+      failed > 0 && `${failed} van ${files.length} niet gelukt. Controleer je internet en probeer die opnieuw.`,
+      unreadable > 0 && `${count(unreadable, 'bestand kan', 'bestanden kunnen')} niet als foto geopend worden.`,
+    ].filter(Boolean).join(' '))
   }
 
   async function remove(photo: Photo) {

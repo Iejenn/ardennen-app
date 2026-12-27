@@ -13,7 +13,7 @@ import TripForm from '../components/TripForm'
 import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
-import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
+import { addDays, count, countdown, formatDay, formatRange, listNames, today } from '../lib/format'
 import { tripPersons } from '../lib/members'
 import { removePhotoFiles } from '../lib/photos'
 import { removeReceiptFiles } from '../lib/receipts'
@@ -23,6 +23,7 @@ import type { ParticipationStatus, Person, Trip } from '../lib/types'
 type Tab = 'people' | 'houses' | 'agenda' | 'lists' | 'costs' | 'photos'
 
 const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', maybe: 'Misschien', no: 'Gaat niet mee' }
+const PAST_LABELS: Record<ParticipationStatus, string> = { yes: 'Ging mee', maybe: 'Misschien', no: 'Ging niet mee' }
 
 export default function TripPage() {
   const { id } = useParams()
@@ -36,12 +37,14 @@ export default function TripPage() {
     if (location.hash === '#fotos' && photos) return 'photos'
     return 'people'
   })
-  const [includeMaybe, setIncludeMaybe] = useState(true)
+  const [countMaybe, setCountMaybe] = useState(true)
   const trip = trips.find((t) => t.id === id)
 
   if (!trip && !settled) return <LoadingScreen /> // misschien net toegevoegd
   if (!trip) return <p className="card">Deze reis bestaat niet (meer). <Link to="/">Naar alle reizen</Link></p>
 
+  const past = trip.ends_on < today()
+  const includeMaybe = countMaybe && !past // achteraf telt alleen wie er echt was
   const persons = tripPersons(trip, everyone, participation, today()) // zonder wie niet meer meegaat
   const left = countdown(trip.starts_on, trip.ends_on)
   const joining = new Set(
@@ -65,7 +68,7 @@ export default function TripPage() {
           <p>{formatRange(trip.starts_on, trip.ends_on)}{trip.destination && ` · ${trip.destination}`}</p>
           {left && <p className="countdown">{left}</p>}
           {trip.notes && <p className="notes">{trip.notes}</p>}
-          {trip.ends_on < today() && <p><Link className="btn btn-primary btn-small btn-block" to={`/reis/${trip.id}/terugblik`}>Bekijk de terugblik</Link></p>}
+          {past && <p><Link className="btn btn-primary btn-small btn-block" to={`/reis/${trip.id}/terugblik`}>Bekijk de terugblik</Link></p>}
           {isAdmin && (
             <div className="actions">
               <button className="btn btn-small" onClick={() => setEditing(true)}>Aanpassen</button>
@@ -74,7 +77,7 @@ export default function TripPage() {
                 onClick={async () => {
                   const album = (photos ?? []).filter((p) => p.trip_id === trip.id)
                   const slips = (receipts ?? []).filter((r) => expenses.some((e) => e.id === r.expense_id && e.trip_id === trip.id))
-                  if (!await ask(`"${trip.name}" met alle aanmeldingen, huizen${album.length ? ` en ${count(album.length, 'foto', "foto's")}` : ''} verwijderen?`, 'Verwijderen')) return
+                  if (!await ask(`"${trip.name}" helemaal verwijderen? Ook ${listNames(['de aanmeldingen', 'huizen', 'agenda', 'lijsten', 'kosten', ...(album.length ? [count(album.length, 'foto', "foto's")] : [])])} gaan weg. Dit kan niet terug.`, 'Verwijderen')) return
                   if (!(await save('delete_trip', { p_id: trip.id })).ok) return
                   void removePhotoFiles(album) // bestanden gaan niet vanzelf mee
                   void removeReceiptFiles(slips)
@@ -104,8 +107,9 @@ export default function TripPage() {
 
       {tab === 'people' && (
         <>
-          <Responses trip={trip} persons={persons} />
-      <section className="card">
+      {/* Achteraf valt er niets meer te regelen: dan alleen wie er mee was */}
+      {!past && <Responses trip={trip} persons={persons} />}
+      {!past && <section className="card">
         <h2>Dit hebben we nodig</h2>
         <dl className="stats">
           <div><dt>Personen</dt><dd>{needs.people}</dd></div>
@@ -116,12 +120,12 @@ export default function TripPage() {
           <div><dt>Huisdieren</dt><dd>{pets}</dd></div>
         </dl>
         <label className="check">
-          <input type="checkbox" checked={includeMaybe} onChange={(e) => setIncludeMaybe(e.target.checked)} />
+          <input type="checkbox" checked={includeMaybe} onChange={(e) => setCountMaybe(e.target.checked)} />
           “Misschien” meetellen
         </label>
         <p className="muted small">Berekend voor de drukste nacht.</p>
-      </section>
-      <h2>Wie gaat er mee?</h2>
+      </section>}
+      <h2>{past ? 'Wie ging er mee?' : 'Wie gaat er mee?'}</h2>
       {!persons.length && <p className="card">Er zijn nog geen personen. <Link to="/gezinnen">Vul je gezin in</Link>.</p>}
       {persons.length > 0 && <p className="muted small">Tik op een naam om te kiezen: ja, misschien of nee.</p>}
       <FamilyCards households={households.filter((h) => persons.some((p) => p.household_id === h.id))} ownId={me.household_id}>
@@ -137,7 +141,7 @@ export default function TripPage() {
                 <h3>{h.name}</h3>
                 {needed > 0 && <span className="muted small">{count(needed, 'kamer', 'kamers')}{mixed && ', deels gedeeld'}</span>}
                 {canEdit && members.length > 1 && !members.every((p) => going.has(p.id)) && (
-                  <button className="tile-link" aria-label={`Iedereen van ${h.name} gaat mee`} onClick={() => void save('set_household_participation', { p_trip_id: trip.id, p_household_id: h.id, p_status: 'yes' })}>
+                  <button className="tile-link" aria-label={`Iedereen van ${h.name} ${past ? 'ging' : 'gaat'} mee`} onClick={() => void save('set_household_participation', { p_trip_id: trip.id, p_household_id: h.id, p_status: 'yes' })}>
                     Iedereen mee
                   </button>
                 )}
@@ -196,7 +200,7 @@ function Responses({ trip, persons }: { trip: Trip; persons: Person[] }) {
           })}
         </details>
       )}
-      {pending.length > 0 && trip.ends_on >= today() && (
+      {pending.length > 0 && (
         <p className="share-row">
           <WhatsAppShare
             path={`?reis=${trip.id}`}
@@ -241,7 +245,7 @@ function SignUps({ trip, members, persons, canEdit }: { trip: Trip; members: Per
         {members.map((p) => {
           const status = answer(p)?.status
           const label = <>{status && <span aria-hidden="true">{MARKS[status]}</span>}{p.name}</>
-          const spoken = status ? STATUS_LABELS[status] : 'Nog niets ingevuld'
+          const spoken = status ? (trip.ends_on < today() ? PAST_LABELS : STATUS_LABELS)[status] : 'Nog niets ingevuld'
           return (
             <li key={p.id}>
               {canEdit
@@ -260,6 +264,7 @@ function SignUps({ trip, members, persons, canEdit }: { trip: Trip; members: Per
 function SignUpForm({ trip, person, persons, onClose }: { trip: Trip; person: Person; persons: Person[]; onClose: () => void }) {
   const { participation, save } = useFamily()
   const current = participation.find((p) => p.trip_id === trip.id && p.person_id === person.id)
+  const question = `${trip.ends_on < today() ? 'Ging' : 'Gaat'} ${person.name} mee?`
   const arrives = current?.arrives_on ?? trip.starts_on
   const leaves = current?.leaves_on ?? trip.ends_on
   const update = (status: ParticipationStatus, from = arrives, to = leaves) =>
@@ -268,11 +273,11 @@ function SignUpForm({ trip, person, persons, onClose }: { trip: Trip; person: Pe
   return (
     <div className="form subform">
       <div className="page-head">
-        <h4>Gaat {person.name} mee?</h4>
+        <h4>{question}</h4>
         <button type="button" className="tile-link" onClick={onClose}>Sluiten</button>
       </div>
       <Segmented<ParticipationStatus | null>
-        label={`Gaat ${person.name} mee?`}
+        label={question}
         value={current?.status ?? null}
         options={[{ value: 'yes', label: 'Ja' }, { value: 'maybe', label: 'Misschien' }, { value: 'no', label: 'Nee' }]}
         onChange={(s) => s && update(s)}

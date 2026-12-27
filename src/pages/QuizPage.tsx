@@ -33,7 +33,8 @@ export default function QuizPage() {
   const result = rolling ? null : verdict
   const [url, setUrl] = useState<string>()
   const [small, setSmall] = useState<string>()
-  const [year, setYear] = useState(() => years[Math.floor(years.length / 2)])
+  const [picked, setYear] = useState<number>()
+  const year = picked ?? years[Math.floor(years.length / 2)]
   const [scores, setScores] = useState<QuizScore[] | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

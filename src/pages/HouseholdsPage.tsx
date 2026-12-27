@@ -116,21 +116,32 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
   const below = household ? withDescendants(household.id, households) : new Set<string>()
   const parents = households.filter((h) => h.parent_id !== undefined && !below.has(h.id) && (!isFormer(h, persons) || h.id === household?.parent_id))
   const [busy, setBusy] = useState(false)
+  const [createdId, setCreatedId] = useState<string | null>(null) // ging alleen "Hoort bij" mis, dan niet nog een gezin aanmaken
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    let result = await save('save_household', { p_id: household?.id ?? null, p_name: name, p_pets: pets, p_notes: notes })
+    const id = household?.id ?? createdId
+    let result = await save('save_household', { p_id: id, p_name: name, p_pets: pets, p_notes: notes })
+    if (result.ok) setCreatedId(String(result.id))
     if (result.ok && parent !== (household?.parent_id ?? '')) {
-      result = await save('set_household_parent', { p_household_id: household?.id ?? result.id, p_parent_id: parent || null })
+      result = await save('set_household_parent', { p_household_id: result.id, p_parent_id: parent || null })
     }
     setBusy(false)
     if (result.ok) onDone?.()
   }
 
+  async function remove() {
+    if (!household || !await ask(`${household.name} met alle personen helemaal verwijderen? Ze verdwijnen dan ook uit alle oude reizen. Dit kan niet terug.`, 'Verwijderen')) return
+    setBusy(true)
+    await save('delete_household', { p_id: household.id })
+    setBusy(false)
+  }
+
   if (household && stopping) return <StopForm people={members} name={household.name} onDone={() => { setStopping(false); onDone?.() }} />
   return (
     <form className={household ? 'form subform' : 'card form'} onSubmit={submit}>
+      {!household && <h2>Nieuw gezin</h2>}
       <div className="grid-2">
         <label>Naam van het gezin<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required /></label>
         <label>Huisdieren die meegaan<input type="number" min={0} max={10} value={pets} onChange={(e) => setPets(Number(e.target.value))} /></label>
@@ -153,7 +164,8 @@ function HouseholdForm({ household, onDone }: { household?: Household; onDone?: 
           <button
             type="button"
             className="btn btn-danger"
-            onClick={async () => await ask(`${household.name} met alle personen helemaal verwijderen? Ze verdwijnen dan ook uit alle oude reizen. Dit kan niet terug.`, 'Verwijderen') && void save('delete_household', { p_id: household.id })}
+            disabled={busy}
+            onClick={() => void remove()}
           >
             Verwijderen
           </button>
@@ -249,6 +261,13 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
     if (result.ok) onDone()
   }
 
+  async function remove() {
+    if (!person || !await ask(removeText(person.name), 'Verwijderen')) return
+    setBusy(true)
+    await save('delete_person', { p_id: person.id })
+    setBusy(false)
+  }
+
   if (person && moving) return <MoveForm person={person} onDone={() => { setMoving(false); onDone() }} />
   if (person && stopping) return <StopForm people={[person]} name={person.name} onDone={onDone} />
   return (
@@ -285,7 +304,8 @@ function PersonForm({ householdId, person, onDone }: { householdId: string; pers
           <button
             type="button"
             className="btn btn-small btn-danger"
-            onClick={async () => await ask(removeText(person.name), 'Verwijderen') && void save('delete_person', { p_id: person.id })}
+            disabled={busy}
+            onClick={() => void remove()}
           >
             Verwijderen
           </button>

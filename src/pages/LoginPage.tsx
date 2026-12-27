@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import PasswordField from '../components/PasswordField'
 import { supabase, USERNAME_PATTERN, usernameToEmail } from '../lib/supabase'
 
@@ -28,7 +29,9 @@ export default function LoginPage() {
       : await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (!error) return
-    if (!register) setError('Inloggen mislukt. Controleer je gebruikersnaam en wachtwoord. Vergeten? Vraag de beheerder om een nieuw wachtwoord.')
+    if (error.status === 429) setError('Te vaak geprobeerd. Wacht een paar minuten en probeer het opnieuw.')
+    else if (isAuthRetryableFetchError(error)) setError('Geen verbinding. Controleer je internet en probeer het opnieuw.')
+    else if (!register) setError('Inloggen mislukt. Controleer je gebruikersnaam en wachtwoord. Vergeten? Vraag de beheerder om een nieuw wachtwoord.')
     else if (error.message.toLowerCase().includes('already')) setError('Deze gebruikersnaam is al in gebruik.')
     else setError('Registreren mislukt. Probeer het later opnieuw.')
   }

@@ -36,6 +36,8 @@ const REASONS: Record<string, string> = {
   invalid_image: 'Deze foto-link werkt niet. Hij moet met https:// beginnen.',
   has_expenses: 'Dit gezin staat in de kosten van een reis en kan daarom niet weg. Kies “Gaat niet meer mee”.',
   no_person: 'Kies eerst bij Gezinnen wie je bent.',
+  login_again: 'Log opnieuw in en probeer het nog een keer.',
+  no_photos: 'Er zijn nog te weinig foto\'s.',
   cannot_change_self: 'Je kunt je eigen rol of blokkade niet aanpassen.',
 }
 
@@ -43,6 +45,12 @@ export type RpcResult = { ok: boolean; reason?: string; [k: string]: unknown }
 
 export const reasonText = (reason?: string) =>
   (reason && REASONS[reason]) || 'Er ging iets mis, probeer het opnieuw.'
+
+// Lukt overal uitloggen niet (geen verbinding), dan in elk geval op dit toestel. Anders doet de knop niets.
+export async function logout() {
+  const { error } = await supabase.auth.signOut()
+  if (error) await supabase.auth.signOut({ scope: 'local' })
+}
 
 // Roept een RPC aan en geeft altijd {ok, reason} terug
 export async function rpc(name: string, args: Record<string, unknown> = {}): Promise<RpcResult> {

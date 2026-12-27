@@ -35,18 +35,18 @@ export async function shrink(file: File, sizes: [max: number, quality: number][]
   }
 }
 
-export async function uploadPhoto(tripId: string, file: File): Promise<boolean> {
+export async function uploadPhoto(tripId: string, file: File): Promise<'ok' | 'unreadable' | 'failed'> {
   const photo = { id: crypto.randomUUID(), trip_id: tripId }
   const { large, small } = photoPaths(photo)
   const blobs = await shrink(file, [[1800, 0.82], [400, 0.75]])
-  if (!blobs) return false
+  if (!blobs) return 'unreadable'
   try {
     const results = await Promise.all([large, small].map((path, i) => bucket().upload(path, blobs[i], { contentType: 'image/jpeg', cacheControl: '31536000' })))
-    if (results.every((r) => !r.error) && (await rpc('add_photo', { p_id: photo.id, p_trip_id: tripId })).ok) return true
+    if (results.every((r) => !r.error) && (await rpc('add_photo', { p_id: photo.id, p_trip_id: tripId })).ok) return 'ok'
     await bucket().remove([large, small]) // half gelukt: niets laten slingeren
-    return false
+    return 'failed'
   } catch {
-    return false // geen verbinding
+    return 'failed' // geen verbinding
   }
 }
 

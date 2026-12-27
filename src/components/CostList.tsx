@@ -275,6 +275,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
 
   return (
     <form className={expense ? 'form subform' : 'card form'} onSubmit={submit}>
+      <h3>{expense ? 'Uitgave aanpassen' : 'Nieuwe uitgave'}</h3>
       <div className="grid-2">
         <label>
           Soort

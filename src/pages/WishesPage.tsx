@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import WhatsAppShare from '../components/WhatsAppShare'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
@@ -14,6 +14,7 @@ const LEVELS: { level: VoteLevel; label: string; icon: string; iconOn: string }[
 export default function WishesPage() {
   const { facilities, votes, save } = useFamily()
   const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<string | null>(null) // wens waarvan je ziet wie er gestemd heeft
   const ranked = facilityScores(facilities, votes)
   // Belangrijkste bovenaan, vastgezet bij het openen: anders verspringt de lijst terwijl je stemt
@@ -22,7 +23,9 @@ export default function WishesPage() {
 
   async function add(e: FormEvent) {
     e.preventDefault()
+    setBusy(true)
     if ((await save('add_facility', { p_name: name })).ok) setName('')
+    setBusy(false)
   }
 
   return (
@@ -40,8 +43,8 @@ export default function WishesPage() {
       <form className="card form" onSubmit={add}>
         <h2>Mis je iets?</h2>
         <div className="inline-form">
-          <input aria-label="Nieuwe faciliteit" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="bijv. Tafeltennistafel" required />
-          <button className="btn btn-primary">Toevoegen</button>
+          <input aria-label="Nieuwe wens" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="bijv. Tafeltennistafel" required />
+          <button className="btn btn-primary" disabled={busy}>Toevoegen</button>
         </div>
       </form>
     </>
@@ -52,6 +55,8 @@ export default function WishesPage() {
 function WishRow({ facility: f, open, onToggle }: { facility: Facility; open: boolean; onToggle: () => void }) {
   const { me, isAdmin, profiles, votes: all, save } = useFamily()
   const [editing, setEditing] = useState(false)
+  // Dichtgeklapt (ook door een andere te openen): volgende keer niet meteen weer het formulier
+  useEffect(() => { if (!open) setEditing(false) }, [open])
   const votes = all.filter((v) => v.facility_id === f.id)
   const mine = votes.find((v) => v.profile_id === me.id)?.level
 

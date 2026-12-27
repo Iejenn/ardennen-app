@@ -5,7 +5,7 @@ import { quizYears, ranking, rollPath } from '../src/lib/quiz.ts'
 import { limit, zoomAt } from '../src/lib/zoom.ts'
 import type { Expense, Household, Participation, Person, Plan, Trip } from '../src/lib/types.ts'
 import { weatherPlace } from '../src/lib/weather.ts'
-import { countdown, replyTime } from '../src/lib/format.ts'
+import { countdown, replyTime, listNames } from '../src/lib/format.ts'
 import { groupSpots, mapItems } from '../src/lib/mapSpots.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -287,4 +287,8 @@ test('huis betalen: herinneren vanaf 30 dagen, tot het betaald is', () => {
   assert.equal(dueSoon(house, '2027-01-02')[0].label, 'Aanbetaling')
   assert.equal(dueSoon(house, '2027-03-01').length, 1) // te laat blijft staan; zonder datum geen herinnering
   assert.equal(dueSoon({ ...(house as object), deposit_paid: true } as never, '2027-01-20').length, 0)
+})
+
+test('namen opsommen', () => {
+  assert.deepEqual([[], ['A'], ['A', 'B'], ['A', 'B', 'C']].map(listNames), ['', 'A', 'A en B', 'A, B en C'])
 })

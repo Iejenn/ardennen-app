@@ -78,6 +78,7 @@ function LinkForm({ link, onDone }: { link?: UsefulLink; onDone: () => void }) {
 
   return (
     <form className="form" onSubmit={submit}>
+      <h2>{link ? 'Link aanpassen' : 'Nieuwe link'}</h2>
       <label>Naam<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="bijv. Weerwolven" required /></label>
       <label>Link<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} placeholder="https://" pattern="[hH][tT][tT][pP][sS]://.+" title="Een link die met https:// begint" required /></label>
       <label>Uitleg (mag leeg)<input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} placeholder="bijv. Alle kaarten uitgelegd" /></label>

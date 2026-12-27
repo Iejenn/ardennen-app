@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import PolaroidStack from '../components/PolaroidStack'
 import SharpImage from '../components/SharpImage'
 import { useFamily } from '../lib/family'
-import { count, formatDay, formatRange, today } from '../lib/format'
+import { count, formatDay, formatRange, listNames, today } from '../lib/format'
 import { familyBranches } from '../lib/members'
 import { photoLinks, photoPaths } from '../lib/photos'
 import { shuffled } from '../lib/pick'
@@ -89,7 +89,7 @@ export default function RecapPage() {
       {winners.length > 0 && (
         <section className="card forest recap-winner">
           <p aria-hidden="true">🏆</p>
-          <h2>{winners.map((w) => w.name).join(' en ')}</h2>
+          <h2>{listNames(winners.map((w) => w.name))}</h2>
           <p>{winners.length > 1 ? 'kennen' : 'kent'} de foto's van deze reis het best: {count(winners[0].points, 'punt', 'punten')} in de fotoquiz.</p>
         </section>
       )}
@@ -99,9 +99,6 @@ export default function RecapPage() {
     </>
   )
 }
-
-// "A", "A en B", "A, B en C"
-const listNames = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' en $1')
 
 function Moments({ title, children }: { title: string; children: ReactNode }) {
   return <section className="card"><h2>{title}</h2><ul className="moments">{children}</ul></section>

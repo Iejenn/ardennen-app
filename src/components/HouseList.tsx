@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ask } from '../lib/ask'
 import { useFamily } from '../lib/family'
 import { count, euro, today } from '../lib/format'
+import { parseCents } from '../lib/costs'
 import { isBotCheck, parseHouse, parsePage, type HousePage } from '../lib/houseImport'
 import { tripPersons } from '../lib/members'
 import { rpc } from '../lib/supabase'
@@ -153,6 +154,7 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
     () => new Set(houseFacilities.filter((x) => x.house_id === house?.id).map((x) => x.facility_id)),
   )
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [pasted, setPasted] = useState('')
   const [reading, setReading] = useState(false)
   const [imported, setImported] = useState('') // melding: wat er gevonden is
@@ -209,12 +211,23 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
     setSelected(next)
   }
 
+  async function remove(house: House) {
+    if (!await ask(`"${house.name}" verwijderen?`, 'Verwijderen')) return
+    setBusy(true)
+    await save('delete_house', { p_id: house.id })
+    setBusy(false)
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
+    // Zelfde invoer als bij Kosten ("1.099,50"); de database bewaart hele euro's
+    const total = parseCents(price)
+    if (price.trim() && total === null) return setError('Vul een bedrag in, bijvoorbeeld 1099,50.')
+    setError(null)
     setBusy(true)
     const result = await save('save_house', {
       p_id: house?.id ?? null, p_trip_id: trip.id, p_name: name, p_bedrooms: Number(bedrooms), p_sleeps: Number(sleeps),
-      p_pets_allowed: petsAllowed, p_url: url, p_price: price === '' ? null : Number(price), p_notes: notes,
+      p_pets_allowed: petsAllowed, p_url: url, p_price: total === null ? null : Math.round(total / 100), p_notes: notes,
       p_facility_ids: [...selected],
       // Leeg weglaten: de database maakt er dan "onbekend" van
       ...(bathrooms && { p_bathrooms: Number(bathrooms) }),
@@ -234,7 +247,7 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
 
   return (
     <form className="card form" onSubmit={submit}>
-      <h3>{house ? 'Huis aanpassen' : 'Huis toevoegen'}</h3>
+      <h3>{house ? 'Huis aanpassen' : 'Nieuw huis'}</h3>
       {(!house || imported) && (
         <div className="form subform">
           <label>
@@ -264,7 +277,7 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
         <label>Slaapkamers<input type="number" min={1} max={50} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} required /></label>
         <label>Badkamers<input type="number" min={1} max={50} value={bathrooms} onChange={(e) => changeBathrooms(e.target.value)} /></label>
         <label>Slaapplekken<input type="number" min={1} max={100} value={sleeps} onChange={(e) => setSleeps(e.target.value)} required /></label>
-        <label>Totaalprijs (€)<input type="number" min={0} max={100000} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label>Totaalprijs (€)<input inputMode="decimal" value={price} placeholder="0,00" onChange={(e) => setPrice(e.target.value)} /></label>
       </div>
       <fieldset>
         <legend>Wat heeft dit huis?</legend>
@@ -276,11 +289,12 @@ function HouseForm({ trip, house, onDone, onPhoto }: HouseFormProps) {
         </div>
       </fieldset>
       <label>Opmerkingen<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button className="btn btn-primary" disabled={busy}>Opslaan</button>
         <button type="button" className="btn" onClick={onDone}>Annuleren</button>
         {house && (
-          <button type="button" className="btn btn-danger" onClick={async () => await ask(`${house.name} verwijderen?`, 'Verwijderen') && void save('delete_house', { p_id: house.id })}>
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove(house)}>
             Verwijderen
           </button>
         )}
