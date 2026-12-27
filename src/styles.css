@@ -158,6 +158,12 @@ legend { font-size: 0.9rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; padding: 10px 0; }
 .rows li + li { border-top: 1px solid var(--border); }
 .rows li:last-child { padding-bottom: 0; }
+/* Afrekenen: de knop staat altijd rechts, hoe lang de namen ook zijn */
+.settle li { display: block; }
+.settle li > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settle li > div + div { margin-top: 8px; }
+.settle li > div > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.settle li > div > :last-child { flex: none; }
 .row-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; margin: 12px 0 0; }
 .stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }

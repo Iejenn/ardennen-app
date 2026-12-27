@@ -24,6 +24,7 @@ export default function CostList({ trip }: { trip: Trip }) {
   const waiting = own.filter((e) => e.status === 'pending')
   const list = balances(approved, expenseShares)
   const transfers = settle(list)
+  const payers = [...new Set(transfers.map((t) => t.from))] // wie aan twee gezinnen betaalt, staat in één blokje
   const costs = approved.filter((e) => e.category !== 'repayment')
   const total = costs.reduce((sum, e) => sum + e.amount_cents, 0)
 
@@ -55,13 +56,18 @@ export default function CostList({ trip }: { trip: Trip }) {
           <h3>Afrekenen</h3>
           {!transfers.length && <p>{approved.length ? 'Alles is verrekend.' : 'Er is nog niets goedgekeurd.'}</p>}
           {waiting.length > 0 && <p className="muted small">{count(waiting.length, 'uitgave telt', 'uitgaven tellen')} nog niet mee: eerst goedkeuren.</p>}
-          <ul className="rows">
-            {transfers.map((t) => (
-              <li key={t.from + t.to}>
-                <div>{nameOf(t.from)} betaalt <strong>{cents(t.cents)}</strong> aan {nameOf(t.to)}</div>
-                {waiting.some((e) => e.category === 'repayment' && e.paid_by === t.from && expenseShares.some((s) => s.expense_id === e.id && s.household_id === t.to))
-                  ? <span className="badge">Betaling gemeld</span>
-                  : <button className="btn btn-small" disabled={busy} onClick={() => void markPaid(t.from, t.to, t.cents)}>Is betaald</button>}
+          <ul className="rows settle">
+            {payers.map((from) => (
+              <li key={from}>
+                <strong>{nameOf(from)}</strong>
+                {transfers.filter((t) => t.from === from).map((t) => (
+                  <div key={t.to}>
+                    <span className="small">betaalt <strong>{cents(t.cents)}</strong> aan {nameOf(t.to)}</span>
+                    {waiting.some((e) => e.category === 'repayment' && e.paid_by === t.from && expenseShares.some((s) => s.expense_id === e.id && s.household_id === t.to))
+                      ? <span className="badge">Betaling gemeld</span>
+                      : <button className="btn btn-small" disabled={busy} onClick={() => void markPaid(t.from, t.to, t.cents)}>Is betaald</button>}
+                  </div>
+                ))}
               </li>
             ))}
           </ul>
