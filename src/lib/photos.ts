@@ -1,3 +1,4 @@
+import { loadSaved, save } from './saved'
 import { rpc, supabase } from './supabase'
 import type { Photo } from './types'
 
@@ -55,18 +56,30 @@ export async function removePhotoFiles(photos: Photo[]): Promise<boolean> {
   return !error
 }
 
-// Tijdelijke links, onthouden zodat foto's niet steeds opnieuw gedownload worden
-const HOURS = 3600
-const links = new Map<string, { url: string; until: number }>()
+// Tijdelijke links. Fotolinks blijven bewaard op het toestel: met dezelfde link herkent de browser
+// een foto van vorige keer en hoeft hij hem niet opnieuw te downloaden.
+type Links = Record<string, { url: string; until: number }>
+const HOUR = 3600
+const LINKS = 'photo-links'
+const links = new Map(Object.entries(loadSaved<Links>(LINKS, '1') ?? {}))
+export const forgetPhotoLinks = () => links.clear()
 
-export async function signedLinks(from: string, paths: string[]): Promise<Map<string, string>> {
+export async function signedLinks(from: string, paths: string[], hours = 12): Promise<Map<string, string>> {
   const key = (path: string) => `${from}/${path}`
   const missing = paths.filter((p) => (links.get(key(p))?.until ?? 0) < Date.now())
   if (missing.length) {
-    const { data } = await supabase.storage.from(from).createSignedUrls(missing, 12 * HOURS)
-    for (const x of data ?? []) if (x.path && x.signedUrl) links.set(key(x.path), { url: x.signedUrl, until: Date.now() + 10 * HOURS * 1000 })
+    const { data } = await supabase.storage.from(from).createSignedUrls(missing, hours * HOUR)
+    // Iets eerder vernieuwen dan nodig, zodat een link niet verloopt terwijl je kijkt
+    for (const x of data ?? []) if (x.path && x.signedUrl) links.set(key(x.path), { url: x.signedUrl, until: Date.now() + hours * 0.85 * HOUR * 1000 })
   }
   return new Map(paths.flatMap((p) => (links.has(key(p)) ? [[p, links.get(key(p))!.url] as const] : [])))
 }
 
-export const photoLinks = (photos: Photo[]) => signedLinks('trip-photos', photos.flatMap((p) => Object.values(photoPaths(p))))
+export async function photoLinks(photos: Photo[]) {
+  const paths = photos.flatMap((p) => Object.values(photoPaths(p)))
+  const stale = paths.some((p) => (links.get(`trip-photos/${p}`)?.until ?? 0) < Date.now())
+  const found = await signedLinks('trip-photos', paths, 7 * 24)
+  // Bonnetjes horen hier niet bij: die links blijven kort en worden niet bewaard
+  if (stale) save(LINKS, Object.fromEntries([...links].filter(([k, x]) => k.startsWith('trip-photos/') && x.until > Date.now())), '1')
+  return found
+}

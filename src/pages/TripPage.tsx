@@ -1,3 +1,4 @@
+import LoadingScreen from '../components/LoadingScreen'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Agenda from '../components/Agenda'
@@ -25,7 +26,7 @@ const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', ma
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, items, expenses, receipts, me, isAdmin, save } = useFamily()
+  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, items, expenses, receipts, me, isAdmin, save, settled } = useFamily()
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<Tab>(() => {
     if (location.hash === '#agenda' && plans) return 'agenda'
@@ -36,6 +37,7 @@ export default function TripPage() {
   const [includeMaybe, setIncludeMaybe] = useState(true)
   const trip = trips.find((t) => t.id === id)
 
+  if (!trip && !settled) return <LoadingScreen /> // misschien net toegevoegd
   if (!trip) return <p className="card">Deze reis bestaat niet (meer). <Link to="/">Naar alle reizen</Link></p>
 
   const persons = tripPersons(trip, everyone, participation, today()) // zonder wie niet meer meegaat

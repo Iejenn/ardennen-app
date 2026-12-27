@@ -1,3 +1,4 @@
+import LoadingScreen from '../components/LoadingScreen'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ask } from '../lib/ask'
@@ -38,9 +39,10 @@ export default function LinksPage() {
 // De andere site schermvullend, met een balk om terug te gaan
 export function LinkPage() {
   const { id } = useParams()
-  const { links } = useFamily()
+  const { links, settled } = useFamily()
   const link = links?.find((g) => g.id === id)
 
+  if (!link && !settled) return <LoadingScreen /> // misschien net toegevoegd
   if (!link) return <p className="card">Deze link bestaat niet (meer). <Link to="/links">Naar de links</Link></p>
   return (
     <div className="site-view">

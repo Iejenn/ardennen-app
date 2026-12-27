@@ -73,9 +73,10 @@ export default function App() {
   if (!supabaseConfigured) {
     return <Message title="Ardennen App" text="Bijna klaar! De app is nog niet aan de database gekoppeld." />
   }
-  if (loading) return <LoadingScreen />
+  const saved = profile && (loading || !navigator.onLine) // vast laten zien, het inloggen gaat intussen door
+  if (loading && !saved) return <LoadingScreen />
   // Zonder internet lijkt iemand soms uitgelogd; inloggen kan dan toch niet
-  if (!session) return navigator.onLine ? <LoginPage /> : <OfflinePage />
+  if (!session && !saved) return navigator.onLine ? <LoginPage /> : <OfflinePage />
   if (profile === undefined) return offline ? <OfflinePage /> : <LoadingScreen />
   if (profile === null) return <Message title="Profiel niet gevonden" text="Vraag de beheerder om hulp." logout />
   if (profile.blocked) return <Message title="Account geblokkeerd" text="Neem contact op met de beheerder." logout />

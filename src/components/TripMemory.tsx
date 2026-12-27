@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import SharpImage from './SharpImage'
 import { photoLinks, photoPaths } from '../lib/photos'
 import { pickOther } from '../lib/pick'
 import type { Photo } from '../lib/types'
@@ -11,14 +12,14 @@ const lastShown = (tripId: string) => {
 // Willekeurige foto uit het album van een reis die geweest is; elke keer een andere
 export default function TripMemory({ tripId, photos }: { tripId: string; photos: Photo[] }) {
   const [shownId, setShownId] = useState(() => pickOther(photos, lastShown(tripId))?.id)
-  const [url, setUrl] = useState<string>()
+  const [url, setUrl] = useState<{ small?: string; large: string }>()
   // Is de foto intussen verwijderd, pak dan de eerste
   const photo = photos.find((p) => p.id === shownId) ?? photos[0]
 
   useEffect(() => {
     let current = true
     try { localStorage.setItem(key(tripId), photo.id) } catch { /* privémodus: dan zonder geheugen */ }
-    void photoLinks([photo]).then((links) => { if (current) setUrl(links.get(photoPaths(photo).large)) })
+    void photoLinks([photo]).then((links) => { if (current) { const { small, large } = photoPaths(photo); const found = links.get(large); setUrl(found ? { small: links.get(small), large: found } : undefined) } })
     return () => { current = false }
     // Alleen op id: na elke keer laden zijn het nieuwe objecten met dezelfde inhoud
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -31,5 +32,5 @@ export default function TripMemory({ tripId, photos }: { tripId: string; photos:
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [photos, tripId])
 
-  return <div className="memory">{url && <img key={url} src={url} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} />}</div>
+  return <div className="memory">{url && <SharpImage key={url.large} {...url} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} />}</div>
 }

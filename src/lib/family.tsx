@@ -4,6 +4,7 @@ import OfflinePage from '../pages/OfflinePage'
 import { useAuth } from './auth'
 import { today } from './format'
 import { isActive } from './members'
+import { loadSaved, save as keep } from './saved'
 import { reasonText, rpc, supabase, type RpcResult } from './supabase'
 import type { Activity, ActivityVote, Expense, ExpenseShare, Facility, House, HouseFacility, Household, Participation, Person, Photo, Plan, Profile, Receipt, Room, RoomMember, Trip, TripItem, Vote, UsefulLink } from './types'
 
@@ -34,6 +35,7 @@ type Data = {
 
 type FamilyState = Data & {
   me: Profile
+  settled: boolean // false = nog de stand van de vorige keer, het verversen loopt
   isAdmin: boolean
   canApprove: boolean // mag uitgaven goedkeuren: penningmeester, en de beheerder als reserve
   reload: () => Promise<void>
@@ -44,7 +46,7 @@ type FamilyState = Data & {
 const FamilyContext = createContext<FamilyState | null>(null)
 
 async function fetchAll(): Promise<Data | null> {
-  const results = await Promise.all([
+  const required = Promise.all([
     supabase.from('profiles').select('*').order('display_name'),
     supabase.from('households').select('*').order('name'),
     supabase.from('persons').select('*').order('is_child').order('created_at'),
@@ -58,7 +60,7 @@ async function fetchAll(): Promise<Data | null> {
     supabase.from('expense_shares').select('*'),
   ])
   // Apart: ontbreken deze tabellen nog (004 of 008 niet gedraaid), dan werkt de rest gewoon
-  const [rooms, members, plans, activities, activityVotes, photos, items, links, receipts] = await Promise.all([
+  const optional = Promise.all([
     supabase.from('trip_rooms').select('*'),
     supabase.from('trip_room_members').select('*'),
     supabase.from('trip_plans').select('*'),
@@ -69,6 +71,8 @@ async function fetchAll(): Promise<Data | null> {
     supabase.from('games').select('*').order('name'),
     supabase.from('expense_receipts').select('*').order('created_at'),
   ])
+  // Alles is al onderweg, dus dit is één keer wachten in plaats van twee
+  const [results, [rooms, members, plans, activities, activityVotes, photos, items, links, receipts]] = await Promise.all([required, optional])
   if (results.some((r) => r.error)) return null
   const [profiles, households, persons, facilities, votes, trips, participation, houses, houseFacilities, expenses, expenseShares] =
     results.map((r) => r.data) as unknown[]
@@ -91,21 +95,33 @@ function withoutFormerVotes(data: Data, meId: string): Data {
 
 export function FamilyProvider({ me, children }: { me: Profile; children: ReactNode }) {
   const { refreshProfile } = useAuth()
-  const [data, setData] = useState<Data | null>(null)
+  const [data, setData] = useState(() => {
+    const saved = loadSaved<{ meId: string; data: Data }>('data')
+    return saved?.meId === me.id ? saved.data : null
+  })
+  const [status, setStatus] = useState<'loading' | 'fresh' | 'failed'>('loading')
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     const next = await fetchAll()
-    if (next) setData(withoutFormerVotes(next, me.id))
-    else setError('Laden mislukt. Controleer je internetverbinding.')
+    setStatus(next ? 'fresh' : 'failed')
+    if (!next) return
+    const own = withoutFormerVotes(next, me.id)
+    setData(own)
+    keep('data', { meId: me.id, data: own })
   }, [me.id])
 
   useEffect(() => {
     void reload()
     // Terug in de app: laat zien wat anderen intussen hebben ingevuld
     const onVisible = () => document.visibilityState === 'visible' && void reload()
+    const onOnline = () => void reload() // weer bereik
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
   }, [reload])
 
   const save = useCallback(
@@ -119,20 +135,21 @@ export function FamilyProvider({ me, children }: { me: Profile; children: ReactN
     [reload, refreshProfile],
   )
 
+  const notice = error ?? (status === 'failed' ? 'Geen verbinding. Je ziet de gegevens van de vorige keer.' : null)
   return (
     <>
-      {error && data && (
+      {notice && data && (
         <div className="toast" role="alert">
-          {error}
-          <button className="btn btn-small" onClick={() => { setError(null); void reload() }}>Oké</button>
+          {notice}
+          <button className="btn btn-small" onClick={() => { setError(null); void reload() }}>{error ? 'Oké' : 'Opnieuw'}</button>
         </div>
       )}
       {data ? (
-        <FamilyContext.Provider value={{ ...data, me, isAdmin: me.role === 'beheerder', canApprove: me.role === 'beheerder' || me.role === 'penningmeester', reload, save }}>
+        <FamilyContext.Provider value={{ ...data, me, settled: status !== 'loading', isAdmin: me.role === 'beheerder', canApprove: me.role === 'beheerder' || me.role === 'penningmeester', reload, save }}>
           {children}
         </FamilyContext.Provider>
       ) : (
-        error ? <OfflinePage /> : <LoadingScreen />
+        status === 'failed' ? <OfflinePage /> : <LoadingScreen />
       )}
     </>
   )

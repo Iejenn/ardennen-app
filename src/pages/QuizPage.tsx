@@ -6,6 +6,7 @@ import YearPicker from '../components/YearPicker'
 import { useFamily } from '../lib/family'
 import { today } from '../lib/format'
 import { isActive } from '../lib/members'
+import SharpImage from '../components/SharpImage'
 import { photoLinks, photoPaths } from '../lib/photos'
 import { quizYears, ranking, type QuizScore } from '../lib/quiz'
 import { reasonText, rpc } from '../lib/supabase'
@@ -31,6 +32,7 @@ export default function QuizPage() {
   const [leaving, setLeaving] = useState(false) // de oude polaroid vliegt weg
   const result = rolling ? null : verdict
   const [url, setUrl] = useState<string>()
+  const [small, setSmall] = useState<string>()
   const [year, setYear] = useState(() => years[Math.floor(years.length / 2)])
   const [scores, setScores] = useState<QuizScore[] | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -79,7 +81,7 @@ export default function QuizPage() {
     if (!round) return
     if (!photo) { void reload(); return } // net door een ander geplaatst
     let current = true
-    void photoLinks([photo]).then((links) => { if (current) setUrl(links.get(photoPaths(photo).large)) })
+    void photoLinks([photo]).then((links) => { if (!current) return; setSmall(links.get(photoPaths(photo).small)); setUrl(links.get(photoPaths(photo).large)) })
     return () => { current = false }
     // Alleen op id: na elke keer laden zijn het nieuwe objecten met dezelfde inhoud
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +148,7 @@ export default function QuizPage() {
                 {url ? (
                   // Ook wie meteen op de polaroid gaat knijpen, krijgt de grote foto in plaats van een ingezoomde app
                   <button className="polaroid-photo" aria-label="Foto groot bekijken" onClick={() => setZoomed(true)} onTouchStart={(e) => { if (e.touches.length > 1) setZoomed(true) }}>
-                    <img src={url} alt="Foto van een van onze reizen" />
+                    <SharpImage key={url} small={small} large={url} alt="Foto van een van onze reizen" />
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                       <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M10.5 7.8v5.4M7.8 10.5h5.4" />
                     </svg>

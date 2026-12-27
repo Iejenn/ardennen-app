@@ -1,10 +1,16 @@
 import { Component, type ReactNode } from 'react'
+import { clearSaved } from '../lib/saved'
 
 // Vangt fouten in de app op; zonder dit krijg je een leeg wit scherm.
 // Kan in React alleen met een class.
 export default class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
   static getDerivedStateFromError = (error: Error) => ({ error })
+
+  // Lag het aan de bewaarde gegevens, dan zou de app anders bij elke start weer vastlopen
+  componentDidCatch() {
+    clearSaved()
+  }
 
   render() {
     if (!this.state.error) return this.props.children

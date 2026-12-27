@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { photoLinks, photoPaths } from '../lib/photos'
 import type { Photo } from '../lib/types'
+import SharpImage from './SharpImage'
 import PhotoViewer, { ZoomPhoto } from './PhotoViewer'
 
 const FLY_MS = 220
@@ -26,7 +27,7 @@ export default function PolaroidStack({ photos }: { photos: Photo[] }) {
     void photoLinks(near).then((found) => {
       if (!current) return
       setLinks((old) => new Map([...old, ...found]))
-      for (const p of near) new Image().src = found.get(photoPaths(p).large) ?? '' // alvast laden, dan is vegen vlot
+      for (const p of near) for (const path of Object.values(photoPaths(p))) new Image().src = found.get(path) ?? '' // alvast laden, dan is vegen vlot
     })
     return () => { current = false }
   }, [photos, at, n])
@@ -73,7 +74,7 @@ export default function PolaroidStack({ photos }: { photos: Photo[] }) {
       <div className="polaroid-table">
         <div className="polaroid-stack" style={{ rotate: `${(parseInt(photo.id.slice(0, 2), 16) % 5) - 2}deg` }}>
           <figure key={photo.id} ref={card} className="polaroid" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-            {url ? <img src={url} alt="Foto van deze reis" draggable={false} /> : <div className="polaroid-empty" />}
+            {url ? <SharpImage small={links.get(photoPaths(photo).small)} large={url} alt="Foto van deze reis" draggable={false} /> : <div className="polaroid-empty" />}
             <figcaption>{at + 1} van {n}</figcaption>
           </figure>
         </div>

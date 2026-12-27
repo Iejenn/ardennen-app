@@ -1,6 +1,6 @@
 // Service worker: maakt de app installeerbaar op Android en laat hem ook zonder internet openen.
 // Pagina's komen altijd eerst van het netwerk (dus altijd de nieuwste versie); alleen zonder
-// internet gebruiken we de bewaarde kopie. Gegevens uit de database worden nooit bewaard.
+// internet gebruiken we de bewaarde kopie. Gegevens uit de database bewaart dit bestand niet; dat doet src/lib/saved.ts.
 const CACHE = 'ardennen-shell-v2'
 const EXTRA = ['icons/loading.svg', 'icons/icon-192.png']
 

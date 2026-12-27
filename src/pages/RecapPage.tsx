@@ -1,6 +1,8 @@
+import LoadingScreen from '../components/LoadingScreen'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PolaroidStack from '../components/PolaroidStack'
+import SharpImage from '../components/SharpImage'
 import { useFamily } from '../lib/family'
 import { count, formatDay, formatRange, today } from '../lib/format'
 import { familyBranches } from '../lib/members'
@@ -12,7 +14,7 @@ import { rpc } from '../lib/supabase'
 // Terugblik op een reis die geweest is, samengesteld uit wat al in de app staat. Leeg = weglaten.
 export default function RecapPage() {
   const { id } = useParams()
-  const { me, trips, persons, households, participation, houses, plans, photos } = useFamily()
+  const { me, trips, persons, households, participation, houses, plans, photos, settled } = useFamily()
   const [links, setLinks] = useState(new Map<string, string>())
   const [scores, setScores] = useState<QuizScore[]>([])
   const [seed] = useState(Math.random) // elke keer een andere foto bovenaan
@@ -32,6 +34,7 @@ export default function RecapPage() {
     return () => { current = false }
   }, [id])
 
+  if (!trip && !settled) return <LoadingScreen /> // misschien net toegevoegd
   if (!trip) return <p className="card">Deze reis bestaat niet (meer). <Link to="/">Naar alle reizen</Link></p>
   const back = <Link to={`/reis/${trip.id}`} className="back">← {trip.name}</Link>
   if (trip.ends_on >= today()) return <>{back}<p className="card">De terugblik staat klaar als jullie weer thuis zijn.</p></>
@@ -54,7 +57,7 @@ export default function RecapPage() {
     <>
       {back}
       <header className="recap-cover forest">
-        {cover && links.has(photoPaths(cover).large) && <img src={links.get(photoPaths(cover).large)} alt="" />}
+        {cover && links.has(photoPaths(cover).large) && <SharpImage key={cover.id} small={links.get(photoPaths(cover).small)} large={links.get(photoPaths(cover).large)!} />}
         <div>
           <p>Terugblik</p>
           <h1>{trip.name}</h1>
