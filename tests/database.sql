@@ -442,6 +442,23 @@ SELECT pg_temp.expect('nieuw kiezen', public.choose_password('mijnwachtwoord'), 
 SELECT pg_temp.expect('nog eens', public.choose_password('anderwachtwoord'), 'not_allowed');
 SELECT set_config('request.jwt.claims', '', false) IS NULL;
 
+-- Spellen: iedereen ziet ze, alleen de beheerder past ze aan
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect('lid voegt spel toe', public.save_game(NULL,'Spel','https://example.com'), 'not_allowed');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT public.save_game(NULL,' Spel ','https://example.com','Uitleg')->>'id' AS spel \gset
+SELECT pg_temp.expect('dubbel spel', public.save_game(NULL,'spel','https://example.com'), 'already_exists');
+SELECT pg_temp.expect('script-link', public.save_game(NULL,'X','javascript:alert(1)'), 'invalid_input');
+SELECT pg_temp.expect('http-link', public.save_game(NULL,'X','http://example.com'), 'invalid_input');
+SELECT pg_temp.expect('zonder naam', public.save_game(NULL,' ','https://example.com'), 'invalid_input');
+SELECT pg_temp.expect('spel aanpassen', public.save_game(:'spel','Spel 2','https://example.com',NULL,false), 'ok');
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000002');
+DO $$ BEGIN
+  ASSERT (SELECT name = 'Spel 2' AND NOT in_app FROM public.games), 'lid ziet het spel';
+  BEGIN INSERT INTO public.games (name, url) VALUES ('Hack', 'https://example.com'); RAISE EXCEPTION 'direct toevoegen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT pg_temp.expect('lid wist spel', public.delete_game(:'spel'), 'not_allowed');
+
 -- Een nieuw account zonder familiecode ziet en kan niets
 RESET ROLE;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000009','z','{"username":"vreemde"}');

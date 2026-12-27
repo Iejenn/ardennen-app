@@ -129,3 +129,6 @@ export type TripItem = {
   added_by: string | null
 }
 export type Photo = { id: string; trip_id: string; added_by: string | null; created_at: string }
+
+// Link naar een spel; in_app = binnen onze app tonen
+export type Game = { id: string; name: string; url: string; notes: string | null; in_app: boolean }
