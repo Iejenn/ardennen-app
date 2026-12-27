@@ -465,6 +465,38 @@ DO $$ BEGIN
 END $$;
 SELECT pg_temp.expect('lid wist spel', public.delete_game(:'spel'), 'not_allowed');
 
+-- Bonnetjes: hooguit 3 per uitgave, alleen bij je eigen uitgave, en na goedkeuring niet meer weg te halen
+SELECT id AS bh FROM public.households LIMIT 1 \gset
+SELECT public.save_expense(NULL,:'trip','groceries','Bonnetjestest',1000,:'bh',jsonb_build_object(:'bh',1))->>'id' AS be \gset
+SELECT gen_random_uuid() AS r1, gen_random_uuid() AS r2, gen_random_uuid() AS r3, gen_random_uuid() AS r4 \gset
+SELECT pg_temp.expect('bonnetje zonder bestand', public.add_receipt(:'r1',:'be'), 'not_found');
+INSERT INTO storage.objects (bucket_id, name, owner_id) SELECT 'receipts', :'be' || '/' || x || '.jpg', auth.uid()::text FROM unnest(ARRAY[:'r1',:'r2',:'r3',:'r4']) x;
+SELECT pg_temp.expect('bonnetje 1', public.add_receipt(:'r1',:'be'), 'ok');
+SELECT pg_temp.expect('bonnetje dubbel', public.add_receipt(:'r1',:'be'), 'already_exists');
+SELECT pg_temp.expect('bonnetje 2', public.add_receipt(:'r2',:'be'), 'ok');
+SELECT pg_temp.expect('bonnetje 3', public.add_receipt(:'r3',:'be'), 'ok');
+SELECT pg_temp.expect('bonnetje 4', public.add_receipt(:'r4',:'be'), 'receipts_full');
+SELECT pg_temp.expect('bonnetje weg', public.delete_receipt(:'r3'), 'ok');
+DELETE FROM storage.objects WHERE bucket_id = 'receipts';
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM storage.objects WHERE bucket_id = 'receipts') = 2, 'alleen losse bestanden zijn te wissen';
+  BEGIN INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES ('receipts', 'rommel.jpg', auth.uid()::text); RAISE EXCEPTION 'foute naam mag'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO public.expense_receipts (id, expense_id) SELECT gen_random_uuid(), id FROM public.expenses LIMIT 1; RAISE EXCEPTION 'direct toevoegen kan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; UPDATE public.expenses SET status = 'approved' WHERE id = :'be'; SET ROLE authenticated;
+SELECT pg_temp.expect('bonnetje na goedkeuring', public.delete_receipt(:'r1'), 'not_allowed');
+RESET ROLE; UPDATE public.expenses SET added_by = '00000000-0000-0000-0000-000000000001', status = 'pending' WHERE id = :'be'; SET ROLE authenticated;
+SELECT pg_temp.expect('bonnetje bij ander', public.add_receipt(:'r4',:'be'), 'not_allowed');
+SELECT pg_temp.expect('bonnetje van ander weg', public.delete_receipt(:'r1'), 'not_allowed');
+SELECT set_config('test.be', :'be', false);
+DO $$ BEGIN
+  BEGIN INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES ('receipts', current_setting('test.be') || '/' || gen_random_uuid() || '.jpg', auth.uid()::text); RAISE EXCEPTION 'upload bij ander mag'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT pg_temp.act('00000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect('uitgave met bonnetjes weg', public.delete_expense(:'be'), 'ok');
+DELETE FROM storage.objects WHERE bucket_id = 'receipts';
+DO $$ BEGIN ASSERT (SELECT count(*) FROM storage.objects WHERE bucket_id = 'receipts') + (SELECT count(*) FROM public.expense_receipts) = 0, 'alles opgeruimd'; END $$;
+
 -- Een nieuw account zonder familiecode ziet en kan niets
 RESET ROLE;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000009','z','{"username":"vreemde"}');
@@ -474,6 +506,7 @@ SELECT pg_temp.expect('gast lijst', public.add_trip_items(:'trip','shop',ARRAY['
 SELECT pg_temp.expect('gast vinkt', public.set_trip_item(:'prei', true), 'not_allowed');
 SELECT pg_temp.expect('gast wist', public.delete_trip_item(:'prei'), 'not_allowed');
 SELECT pg_temp.expect('gast huisinfo', public.save_house_info(:'ih'), 'not_allowed');
+SELECT pg_temp.expect('gast bonnetje', public.add_receipt(gen_random_uuid(), gen_random_uuid()), 'not_allowed');
 SELECT pg_temp.expect('gast bijnaam', public.set_house_nickname(:'ih','x'), 'not_allowed');
 SELECT pg_temp.expect('gast quizstand', public.trip_quiz_scores(:'trip'), 'not_allowed');
 DO $$ BEGIN ASSERT (SELECT count(*) FROM public.trip_items) + (SELECT count(*) FROM public.houses) = 0, 'gast ziet niets'; END $$;

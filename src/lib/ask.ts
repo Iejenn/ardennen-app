@@ -1,6 +1,6 @@
 // Eigen venster in plaats van confirm(): sommige browsers (zoals Firefox Focus) blokkeren dat
 // zonder iets te zeggen, en dan lijkt een knop niets te doen.
-export function ask(text: string, yes = 'Ja'): Promise<boolean> {
+export function ask(text: string, yes = 'Ja', no = 'Annuleren'): Promise<boolean> {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog')
     dialog.className = 'ask'
@@ -19,7 +19,7 @@ export function ask(text: string, yes = 'Ja'): Promise<boolean> {
     }
     const actions = document.createElement('div')
     actions.className = 'actions'
-    actions.append(button('Annuleren', 'btn', ''), button(yes, 'btn btn-primary', 'yes'))
+    actions.append(button(no, 'btn', ''), button(yes, 'btn btn-primary', 'yes'))
     dialog.append(message, actions)
 
     const cancel = () => dialog.close('')

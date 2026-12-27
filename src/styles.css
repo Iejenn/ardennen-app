@@ -289,7 +289,7 @@ tr.next-family td { border-top: 3px solid var(--border); }
 .photos { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 4px; }
 .photos button { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--border); cursor: pointer; }
 .photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.content section > dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0b0f0d; color: #fff; }
+.content section dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0b0f0d; color: #fff; }
 .memory { height: 190px; border-radius: 8px; overflow: hidden; background: var(--border); }
 .memory img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .memory img[hidden] { display: none; }
@@ -491,6 +491,10 @@ button.chip:is(.is-yes, .is-maybe)[aria-expanded='true'] { box-shadow: 0 0 0 2px
 .nickname { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; }
 .nickname span { font-style: italic; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .nickname-big { font-size: 1.15rem; font-style: italic; overflow-wrap: anywhere; }
+.receipts { list-style: none; display: flex; gap: 10px; padding: 0; margin: 6px 0 10px; }
+.receipts li { position: relative; width: 84px; height: 104px; border-radius: 8px; background: var(--border); }
+.receipts img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border: 1px solid var(--border); border-radius: 8px; }
+.receipts button { position: absolute; top: -8px; right: -8px; width: 36px; height: 36px; padding: 0; border: 2px solid var(--surface); border-radius: 99px; background: #1b2420; color: #fff; font: inherit; cursor: pointer; }
 .steppers { margin: 6px 0; }
 .stepper { display: flex; align-items: center; padding: 3px 0; }
 .stepper + .stepper { border-top: 1px solid var(--border); }

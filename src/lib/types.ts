@@ -94,6 +94,7 @@ export type Expense = {
   reviewed_by?: string | null
   changed_at?: string
 }
+export type Receipt = { id: string; expense_id: string; added_by: string | null; created_at: string }
 export type ExpenseShare = { expense_id: string; household_id: string; shares: number }
 
 // Gedeelde kamers per reis; wie hier niet in staat volgt de slaapkeuze van zijn gezin

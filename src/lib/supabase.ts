@@ -28,6 +28,7 @@ const REASONS: Record<string, string> = {
   already_approved: 'Deze uitgave is al goedgekeurd. Vraag de penningmeester om hem weg te halen.',
   changed: 'Deze uitgave is net aangepast. Bekijk hem nog een keer.',
   already_taken: 'Iemand anders neemt dit al mee.',
+  receipts_full: 'Er kunnen hooguit 3 bonnetjes bij een uitgave.',
   list_full: 'De lijst is vol. Haal eerst iets weg.',
   already_claimed: 'Deze persoon is al gekozen door iemand anders. Vraag de beheerder.',
   already_linked: 'Je hebt al een persoon of gezin gekozen. Vraag de beheerder om dit te wijzigen.',

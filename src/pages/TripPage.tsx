@@ -14,6 +14,7 @@ import { useFamily } from '../lib/family'
 import { addDays, count, countdown, formatDay, formatRange, today } from '../lib/format'
 import { tripPersons } from '../lib/members'
 import { removePhotoFiles } from '../lib/photos'
+import { removeReceiptFiles } from '../lib/receipts'
 import { peakNeeds, roommates } from '../lib/rooms'
 import type { ParticipationStatus, Person, Trip } from '../lib/types'
 
@@ -24,7 +25,7 @@ const STATUS_LABELS: Record<ParticipationStatus, string> = { yes: 'Gaat mee', ma
 export default function TripPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, items, me, isAdmin, save } = useFamily()
+  const { trips, households, persons: everyone, participation, rooms, roomMembers, plans, photos, items, expenses, receipts, me, isAdmin, save } = useFamily()
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<Tab>(() => {
     if (location.hash === '#agenda' && plans) return 'agenda'
@@ -68,9 +69,11 @@ export default function TripPage() {
                 className="btn btn-small btn-danger"
                 onClick={async () => {
                   const album = (photos ?? []).filter((p) => p.trip_id === trip.id)
+                  const slips = (receipts ?? []).filter((r) => expenses.some((e) => e.id === r.expense_id && e.trip_id === trip.id))
                   if (!await ask(`"${trip.name}" met alle aanmeldingen, huizen${album.length ? ` en ${count(album.length, 'foto', "foto's")}` : ''} verwijderen?`, 'Verwijderen')) return
                   if (!(await save('delete_trip', { p_id: trip.id })).ok) return
                   void removePhotoFiles(album) // bestanden gaan niet vanzelf mee
+                  void removeReceiptFiles(slips)
                   navigate('/')
                 }}
               >

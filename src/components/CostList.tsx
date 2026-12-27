@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ask } from '../lib/ask'
 import { balances, isApproved, parseCents, settle } from '../lib/costs'
 import { useFamily } from '../lib/family'
 import { cents, count, today } from '../lib/format'
 import { familyCards, tripHouseholds, tripPersons } from '../lib/members'
 import { nightsOf } from '../lib/rooms'
+import { deleteReceipt, removeReceiptFiles, uploadReceipt } from '../lib/receipts'
 import type { Expense, ExpenseCategory, Trip } from '../lib/types'
+import { ReceiptButton, ReceiptPicker, type NewReceipt } from './Receipts'
 import Stepper from './Stepper'
 
 const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
@@ -13,10 +15,12 @@ const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 }
 
 export default function CostList({ trip }: { trip: Trip }) {
-  const { me, isAdmin, canApprove, profiles, households, expenses, expenseShares, save } = useFamily()
+  const { me, isAdmin, canApprove, profiles, households, expenses, expenseShares, receipts, save } = useFamily()
   const [editing, setEditing] = useState<string | null>(null) // 'new' of een uitgave-id
   const [busy, setBusy] = useState(false)
-  const close = () => setEditing(null)
+  const [warning, setWarning] = useState('')
+  const close = (message = '') => { setEditing(null); setWarning(message) }
+  const receiptsOf = (id: string) => (receipts ?? []).filter((r) => r.expense_id === id)
   const nameOf = (id: string) => households.find((h) => h.id === id)?.name ?? '?'
 
   // Wat nog iets nodig heeft bovenaan
@@ -55,9 +59,10 @@ export default function CostList({ trip }: { trip: Trip }) {
       <div className="page-head">
         <h2>Kosten</h2>
         {editing !== 'new' && households.length > 0 && (
-          <button className="btn btn-primary btn-small" onClick={() => setEditing('new')}>Uitgave toevoegen</button>
+          <button className="btn btn-primary btn-small" onClick={() => { setWarning(''); setEditing('new') }}>Uitgave toevoegen</button>
         )}
       </div>
+      {warning && <p className="error" role="alert">{warning}</p>}
       {editing === 'new' && <ExpenseForm trip={trip} onDone={close} />}
       {!own.length && editing !== 'new' && (
         <p className="card muted">Nog geen uitgaven. Vul in wie wat betaalde, dan rekent de app uit wie wat terugkrijgt.</p>
@@ -123,6 +128,8 @@ export default function CostList({ trip }: { trip: Trip }) {
                         {shares.map((s) => `${nameOf(s.household_id)} ${Number(s.shares).toLocaleString('nl-NL')}`).join(' · ')}
                       </div>
                     )}
+                    <ReceiptButton receipts={receiptsOf(e.id)} name={e.description} />
+                    {receipts && e.status === 'pending' && e.category !== 'repayment' && !receiptsOf(e.id).length && <div className="muted small">Zonder bonnetje</div>}
                     {!isApproved(e) && by && <div className="muted small">Ingevoerd door {by}</div>}
                     {e.status === 'rejected' && e.review_note && <div className="small">Reden: {e.review_note}</div>}
                   </div>
@@ -135,7 +142,11 @@ export default function CostList({ trip }: { trip: Trip }) {
                       <button
                         className="btn btn-small btn-danger"
                         aria-label={`${e.description} verwijderen`}
-                        onClick={async () => await ask(`"${e.description}" van ${cents(e.amount_cents)} verwijderen?`, 'Verwijderen') && void save('delete_expense', { p_id: e.id })}
+                        onClick={async () => {
+                          const slips = receiptsOf(e.id)
+                          if (!await ask(`"${e.description}" van ${cents(e.amount_cents)} verwijderen?`, 'Verwijderen')) return
+                          if ((await save('delete_expense', { p_id: e.id })).ok) void removeReceiptFiles(slips) // bestanden gaan niet vanzelf mee
+                        }}
                       >
                         ✕
                       </button>
@@ -185,8 +196,8 @@ function Review({ expense }: { expense: Expense }) {
   )
 }
 
-function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense; onDone: () => void }) {
-  const { me, canApprove, households: all, persons: everyone, participation, expenses, expenseShares, save } = useFamily()
+function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense; onDone: (warning?: string) => void }) {
+  const { me, canApprove, profiles, households: all, persons: everyone, participation, expenses, expenseShares, receipts, save, reload } = useFamily()
 
   // Wie niet meer meegaat staat er alleen bij als die op deze reis was, of al in deze uitgave staat
   const persons = tripPersons(trip, everyone, participation, today())
@@ -222,6 +233,11 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
   const [touched, setTouched] = useState(Boolean(expense)) // zelf aangepaste verdeling niet overschrijven
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [added, setAdded] = useState<NewReceipt[]>([])
+  const receiptsRef = useRef<HTMLDivElement>(null)
+  const [removed, setRemoved] = useState<string[]>([])
+  const before = useMemo(() => (receipts ?? []).filter((r) => r.expense_id === expense?.id), [receipts, expense?.id])
+  const kept = useMemo(() => before.filter((r) => !removed.includes(r.id)), [before, removed])
 
   const value = parseCents(amount)
   const totalShares = Object.values(shares).reduce((sum, s) => sum + Number(s || 0), 0)
@@ -231,14 +247,30 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
     if (!value) return setError('Vul een bedrag in, bijvoorbeeld 12,50.')
     if (!totalShares) return setError('Vul bij minstens één gezin een aantal delen in.')
     setError(null)
+    // Alleen bij een nieuwe uitgave; geen bonnetje mag, maar niet per ongeluk
+    if (receipts && !expense && !added.length) {
+      const treasurer = profiles.find((p) => p.role === 'penningmeester' && !p.blocked)
+      const angry = treasurer?.id === me.id ? 'Jij wordt toch altijd boos zonder bonnetjes?' : `${treasurer?.display_name ?? 'De penningmeester'} wordt boos zonder bonnetjes! 😠`
+      if (!await ask(`Weet je zeker dat er geen bonnetje bij zit? ${angry}`, 'Toch opslaan', 'Bonnetje toevoegen')) {
+        receiptsRef.current?.scrollIntoView({ block: 'center' })
+        return
+      }
+    }
     setBusy(true)
     const result = await save('save_expense', {
       p_id: expense?.id ?? null, p_trip_id: trip.id, p_category: category, p_description: description,
       p_amount_cents: refund ? -value : value, p_paid_by: paidBy,
       p_shares: Object.fromEntries(Object.entries(shares).map(([id, s]) => [id, Number(s || 0)] as const).filter(([, n]) => n > 0)),
     })
+    if (!result.ok) return setBusy(false)
+    // De uitgave staat er nu. Mislukt een bonnetje, dan sluiten we toch: nog eens opslaan zou hem dubbel zetten.
+    let failed = 0
+    for (const r of before) if (removed.includes(r.id) && !(await deleteReceipt(r))) failed++
+    for (const n of added) if (!(await uploadReceipt(String(result.id), n.blob))) failed++
+    for (const n of added) URL.revokeObjectURL(n.url)
+    if (added.length || removed.length) await reload()
     setBusy(false)
-    if (result.ok) onDone()
+    onDone(failed ? 'De uitgave is opgeslagen, maar met de bonnetjes ging iets mis. Tik bij de uitgave op Aanpassen en probeer het opnieuw.' : '')
   }
 
   return (
@@ -281,11 +313,12 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
         </div>
         {value && totalShares > 0 ? <p className="small">{cents(value / totalShares)} per deel</p> : null}
       </fieldset>
+      {receipts && <div ref={receiptsRef}><ReceiptPicker existing={kept} added={added} onAdded={setAdded} onRemove={(id) => setRemoved([...removed, id])} /></div>}
       {error && <p className="error" role="alert">{error}</p>}
       {!canApprove && <p className="muted small">De uitgave telt mee zodra de penningmeester hem heeft goedgekeurd.</p>}
       <div className="actions">
-        <button className="btn btn-primary" disabled={busy}>Opslaan</button>
-        <button type="button" className="btn" onClick={onDone}>Annuleren</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Opslaan…' : 'Opslaan'}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => onDone()}>Annuleren</button>
       </div>
     </form>
   )
