@@ -10,7 +10,7 @@ import { supabase, supabaseConfigured } from './lib/supabase'
 import ActivitiesPage from './pages/ActivitiesPage'
 import AdminPage from './pages/AdminPage'
 import ClaimPage from './pages/ClaimPage'
-import GamesPage, { GamePage } from './pages/GamesPage'
+import LinksPage, { LinkPage } from './pages/LinksPage'
 import HouseholdsPage from './pages/HouseholdsPage'
 import JoinPage from './pages/JoinPage'
 import LoginPage from './pages/LoginPage'
@@ -23,7 +23,7 @@ import RecapPage from './pages/RecapPage'
 import TripsPage from './pages/TripsPage'
 import WishesPage from './pages/WishesPage'
 
-const PATHS = ['/', '/reis/:id', '/reis/:id/terugblik', '/wensen', '/uitjes', '/gezinnen', '/fotoquiz', '/spellen', '/spellen/:id', '/beheer']
+const PATHS = ['/', '/reis/:id', '/reis/:id/terugblik', '/wensen', '/uitjes', '/gezinnen', '/fotoquiz', '/links', '/links/:id', '/beheer']
 
 function Message({ title, text, logout }: { title: string; text: string; logout?: boolean }) {
   return (
@@ -92,8 +92,8 @@ export default function App() {
           <Route path="/wensen" element={<WishesPage />} />
           <Route path="/uitjes" element={<ActivitiesPage />} />
           <Route path="/fotoquiz" element={<QuizPage />} />
-          <Route path="/spellen" element={<GamesPage />} />
-          <Route path="/spellen/:id" element={<GamePage />} />
+          <Route path="/links" element={<LinksPage />} />
+          <Route path="/links/:id" element={<LinkPage />} />
           <Route path="/gezinnen" element={<HouseholdsPage />} />
           {/* Alleen weergave; de echte rechtencontrole zit in de database */}
           {profile.role === 'beheerder' && <Route path="/beheer" element={<AdminPage />} />}
