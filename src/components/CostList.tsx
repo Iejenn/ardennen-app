@@ -3,7 +3,7 @@ import { ask } from '../lib/ask'
 import { balances, isApproved, parseCents, settle } from '../lib/costs'
 import { useFamily } from '../lib/family'
 import { cents, count, today } from '../lib/format'
-import { tripHouseholds, tripPersons } from '../lib/members'
+import { familyCards, tripHouseholds, tripPersons } from '../lib/members'
 import { nightsOf } from '../lib/rooms'
 import type { Expense, ExpenseCategory, Trip } from '../lib/types'
 
@@ -22,9 +22,20 @@ export default function CostList({ trip }: { trip: Trip }) {
   const own = expenses.filter((e) => e.trip_id === trip.id).sort((a, b) => Number(isApproved(a)) - Number(isApproved(b)))
   const approved = own.filter(isApproved)
   const waiting = own.filter((e) => e.status === 'pending')
-  const list = balances(approved, expenseShares)
-  const transfers = settle(list)
-  const payers = [...new Set(transfers.map((t) => t.from))] // wie aan twee gezinnen betaalt, staat in één blokje
+  // Zelfde volgorde als op Gezinnen: eigen familie eerst, kinderen onder hun ouders. Zo vind je jezelf snel.
+  const families = familyCards(households, me.household_id).map((card) => card.map((b) => b.household.id))
+  const order = families.flat()
+  const byFamily = (a: string, b: string) => order.indexOf(a) - order.indexOf(b)
+  const familyOf = (id?: string) => families.findIndex((f) => f.includes(id ?? ''))
+  // Dikkere lijn waar een andere familie begint
+  const divider = (id: string, previous?: string) => (previous && familyOf(id) !== familyOf(previous) ? 'next-family' : undefined)
+  const mine = (id: string) => id === me.household_id && <> <span className="badge">Jouw gezin</span></>
+
+  // Eerst verdelen, dan pas sorteren: de volgorde verschilt per kijker, wie aan wie betaalt mag dat niet
+  const unsorted = balances(approved, expenseShares)
+  const transfers = settle(unsorted)
+  const list = [...unsorted].sort((a, b) => byFamily(a.householdId, b.householdId))
+  const payers = [...new Set(transfers.map((t) => t.from))].sort(byFamily) // wie aan twee gezinnen betaalt, staat in één blokje
   const costs = approved.filter((e) => e.category !== 'repayment')
   const total = costs.reduce((sum, e) => sum + e.amount_cents, 0)
 
@@ -57,9 +68,9 @@ export default function CostList({ trip }: { trip: Trip }) {
           {!transfers.length && <p>{approved.length ? 'Alles is verrekend.' : 'Er is nog niets goedgekeurd.'}</p>}
           {waiting.length > 0 && <p className="muted small">{count(waiting.length, 'uitgave telt', 'uitgaven tellen')} nog niet mee: eerst goedkeuren.</p>}
           <ul className="rows settle">
-            {payers.map((from) => (
-              <li key={from}>
-                <strong>{nameOf(from)}</strong>
+            {payers.map((from, i) => (
+              <li key={from} className={divider(from, payers[i - 1])}>
+                <strong>{nameOf(from)}</strong>{mine(from)}
                 {transfers.filter((t) => t.from === from).map((t) => (
                   <div key={t.to}>
                     <span className="small">betaalt <strong>{cents(t.cents)}</strong> aan {nameOf(t.to)}</span>
@@ -75,8 +86,8 @@ export default function CostList({ trip }: { trip: Trip }) {
             <table>
               <thead><tr><th>Gezin</th><th>Eigen deel</th><th>Voorgeschoten</th></tr></thead>
               <tbody>
-                {list.map((b) => (
-                  <tr key={b.householdId}><td>{nameOf(b.householdId)}</td><td>{cents(b.share)}</td><td>{cents(b.paid)}</td></tr>
+                {list.map((b, i) => (
+                  <tr key={b.householdId} className={divider(b.householdId, list[i - 1]?.householdId)}><td>{nameOf(b.householdId)}</td><td>{cents(b.share)}</td><td>{cents(b.paid)}</td></tr>
                 ))}
               </tbody>
               <tfoot><tr><td>Totaal</td><td>{cents(total)}</td><td>{cents(total)}</td></tr></tfoot>
@@ -179,7 +190,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
   // Wie niet meer meegaat staat er alleen bij als die op deze reis was, of al in deze uitgave staat
   const persons = tripPersons(trip, everyone, participation, today())
   const filled = expenseShares.filter((s) => s.expense_id === expense?.id).map((s) => s.household_id)
-  const households = tripHouseholds(all, everyone, persons, [expense?.paid_by, ...filled])
+  const households = familyCards(tripHouseholds(all, everyone, persons, [expense?.paid_by, ...filled]), me.household_id).flat().map((b) => b.household)
 
   const sharesOf = (id: string) =>
     Object.fromEntries(expenseShares.filter((s) => s.expense_id === id).map((s) => [s.household_id, String(Number(s.shares))]))
