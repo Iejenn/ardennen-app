@@ -58,7 +58,19 @@ function WishRow({ facility: f, open, onToggle }: { facility: Facility; open: bo
   // Dichtgeklapt (ook door een andere te openen): volgende keer niet meteen weer het formulier
   useEffect(() => { if (!open) setEditing(false) }, [open])
   const votes = all.filter((v) => v.facility_id === f.id)
-  const mine = votes.find((v) => v.profile_id === me.id)?.level
+  const serverMine = votes.find((v) => v.profile_id === me.id)?.level
+  const [optimisticMine, setOptimisticMine] = useState<{ value: VoteLevel | null; serverValue: VoteLevel | null } | null>(null)
+  const [voteBusy, setVoteBusy] = useState(false)
+  const mine = optimisticMine?.serverValue === (serverMine ?? null) ? optimisticMine.value : serverMine
+
+  async function vote(level: VoteLevel) {
+    const next = mine === level ? null : level
+    setOptimisticMine({ value: next, serverValue: serverMine ?? null })
+    setVoteBusy(true)
+    const result = await save('set_vote', { p_facility_id: f.id, p_level: next })
+    if (!result.ok) setOptimisticMine(null)
+    setVoteBusy(false)
+  }
 
   if (open && editing) return <li><FacilityForm facility={f} onDone={() => setEditing(false)} /></li>
   return (
@@ -67,16 +79,17 @@ function WishRow({ facility: f, open, onToggle }: { facility: Facility; open: bo
         <button className="idea-name" aria-expanded={open} onClick={onToggle}><strong>{f.name}</strong></button>
         <div className="vote-pair" role="group" aria-label={`Jouw stem voor ${f.name}`}>
           {LEVELS.map(({ level, label, icon, iconOn }) => {
-            const total = votes.filter((v) => v.level === level).length
+            const total = votes.filter((v) => v.level === level).length + Number(mine === level) - Number(serverMine === level)
             return (
               <button
                 key={level}
                 type="button"
-                className="heart"
+                className={level === 'must' ? 'heart heart-like' : 'heart'}
                 aria-pressed={mine === level}
                 aria-label={`${label}, ${count(total, 'stem', 'stemmen')}`}
                 // Nog een keer tikken haalt je stem weg
-                onClick={() => void save('set_vote', { p_facility_id: f.id, p_level: mine === level ? null : level })}
+                disabled={voteBusy}
+                onClick={() => void vote(level)}
               >
                 {mine === level ? iconOn : icon}{total > 0 && <span>{total}</span>}
               </button>

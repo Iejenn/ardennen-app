@@ -24,6 +24,19 @@ import TripsPage from './pages/TripsPage'
 import WishesPage from './pages/WishesPage'
 
 const PATHS = ['/', '/reis/:id', '/reis/:id/terugblik', '/wensen', '/uitjes', '/gezinnen', '/fotoquiz', '/links', '/links/:id', '/beheer']
+// Per route instelbaar: zet een pagina op false om de eekhoorn daar te verbergen.
+const SQUIRREL_PAGES: Record<string, boolean> = {
+  '/': true,
+  '/reis/:id': true,
+  '/reis/:id/terugblik': true,
+  '/wensen': true,
+  '/uitjes': true,
+  '/gezinnen': true,
+  '/fotoquiz': true,
+  '/links': true,
+  '/links/:id': true,
+  '/beheer': true,
+}
 
 function Message({ title, text, logout }: { title: string; text: string; logout?: boolean }) {
   return (
@@ -65,6 +78,7 @@ export default function App() {
   const { pathname, key } = useLocation()
   const tripId = matchPath('/reis/:id/*', pathname)?.params.id
   const navigation = useNavigationType()
+  const showSquirrel = Object.entries(SQUIRREL_PAGES).some(([path, visible]) => visible && matchPath(path, pathname))
 
   // De browser herlaadt niet bij een andere pagina en onthoudt dus de scrollstand: begin zelf bovenaan.
   // Niet bij de terugknop (POP): dan kom je terug waar je was.
@@ -89,7 +103,7 @@ export default function App() {
   if (profile.role === 'gast') return <JoinPage />
 
   return (
-    <Layout>
+    <Layout showSquirrel={showSquirrel}>
       <FamilyProvider me={profile}>
         <Routes>
           <Route path="/" element={<Home />} />

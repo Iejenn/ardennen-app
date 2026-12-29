@@ -49,11 +49,23 @@ function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity
   // Dichtgeklapt (ook door een andere te openen): volgende keer niet meteen weer het formulier
   useEffect(() => { if (!open) setEditing(false) }, [open])
   const votes = activityVotes.filter((v) => v.trip_id === trip?.id && v.activity_id === a.id)
-  const mine = votes.some((v) => v.profile_id === me.id)
+  const serverMine = votes.some((v) => v.profile_id === me.id)
+  const [optimisticMine, setOptimisticMine] = useState<{ value: boolean; serverValue: boolean } | null>(null)
+  const [voteBusy, setVoteBusy] = useState(false)
+  const mine = optimisticMine?.serverValue === serverMine ? optimisticMine.value : serverMine
+  const visibleCount = votes.length + Number(mine) - Number(serverMine)
   const names = votes.map((v) => profiles.find((p) => p.id === v.profile_id)?.display_name ?? '?')
   const planned = (plans ?? []).filter((p) => p.trip_id === trip?.id && p.activity_id === a.id)
   // Zin in of niet. De database kent ook 'want' en 'join' (oude stemmen); die tellen gewoon als hartje.
-  const vote = () => trip && void save('set_activity_vote', { p_trip_id: trip.id, p_activity_id: a.id, p_level: mine ? null : 'nice' })
+  async function vote() {
+    if (!trip) return
+    const next = !mine
+    setOptimisticMine({ value: next, serverValue: serverMine })
+    setVoteBusy(true)
+    const result = await save('set_activity_vote', { p_trip_id: trip.id, p_activity_id: a.id, p_level: next ? 'nice' : null })
+    if (!result.ok) setOptimisticMine(null)
+    setVoteBusy(false)
+  }
 
   if (open && editing) return <li><ActivityForm activity={a} onDone={() => setEditing(false)} /></li>
   return (
@@ -64,8 +76,8 @@ function ActivityRow({ activity: a, trip, open, onToggle }: { activity: Activity
           {planned.length > 0 && <span className="small tile-planned">Gepland op {planned.map((p) => formatDay(p.day)).join(', ')}</span>}
         </button>
         {trip && (
-          <button className="heart" aria-pressed={mine} aria-label={`${a.name}: zin in, ${count(votes.length, 'stem', 'stemmen')}`} onClick={vote}>
-            {mine ? '♥' : '♡'}{votes.length > 0 && <span>{votes.length}</span>}
+          <button className="heart heart-like" aria-pressed={mine} aria-label={`${a.name}: zin in, ${count(visibleCount, 'stem', 'stemmen')}`} disabled={voteBusy} onClick={() => void vote()}>
+            {mine ? '♥' : '♡'}{visibleCount > 0 && <span>{visibleCount}</span>}
           </button>
         )}
       </div>

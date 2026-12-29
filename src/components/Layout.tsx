@@ -3,11 +3,14 @@ import { NavLink } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { isStandalone, openInstall } from '../lib/install'
 import { logout } from '../lib/supabase'
+import ForestBackdrop from './ForestBackdrop'
+import Squirrel from './Squirrel'
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default function Layout({ children, showSquirrel }: { children: ReactNode; showSquirrel: boolean }) {
   const { profile } = useAuth()
   return (
     <>
+      <ForestBackdrop />
       <header className="topbar">
         <div className="topbar-inner">
           <NavLink to="/" className="brand" aria-label="Ardennen, naar het begin">
@@ -36,6 +39,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {!isStandalone() && <button className="btn btn-link btn-small" onClick={openInstall}>Zet op startscherm</button>}
         <button className="btn btn-link btn-small" onClick={() => void logout()}>Uitloggen</button>
       </footer>
+      {showSquirrel && <Squirrel />}
     </>
   )
 }
