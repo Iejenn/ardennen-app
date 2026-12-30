@@ -99,7 +99,11 @@ export default function Squirrel() {
   }, [])
 
   return (
-    <svg ref={svgRef} className="squirrel" viewBox="0 0 200 160" role="button" aria-label="Laat de eekhoorn springen" tabIndex={0}>
+    <svg
+      ref={svgRef} className="squirrel" viewBox="0 0 200 160" role="button" aria-label="Laat de eekhoorn springen" tabIndex={0}
+      // Aantikken geeft geen focus, dus ook geen rand eromheen; met het toetsenbord blijft die rand wel
+      onMouseDown={(event) => event.preventDefault()}
+    >
       <ellipse id="ek-schaduw" cx="106" cy="153" rx="58" ry="5" fill="#000" opacity=".14" />
       <g id="ek-alles" className="squirrel-touch">
         <g id="ek-achter2"><path d="M80 112 L78 142 Q78 150 86 150 L97 150 Q98 143 89 142 L96 114Z" fill="#8f4519" /></g>

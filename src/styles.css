@@ -166,6 +166,8 @@ a { color: var(--accent); }
 main:has(.bottombar) + .footer { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .nav-icon { display: grid; place-items: center; }
 .squirrel { position: fixed; left: 0; bottom: calc(var(--bottom-nav-height) + 16px); z-index: 5; width: 150px; height: auto; overflow: visible; pointer-events: none; will-change: transform; }
+/* Geen blauw vlak of tekstselectie bij het aantikken */
+.squirrel, .squirrel-touch { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .squirrel-touch { pointer-events: auto; cursor: pointer; }
 .squirrel:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .forest-backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
