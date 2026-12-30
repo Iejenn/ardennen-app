@@ -92,11 +92,15 @@ function PackRow({ item }: { item: TripItem }) {
   const [busy, setBusy] = useState(false)
   const remove = useRemove()
   const name = (id: string | null) => profiles.find((p) => p.id === id)?.display_name ?? 'iemand'
-  const mine = item.taken_by === me.id
+  const serverMine = item.taken_by === me.id
+  const [optimisticMine, setOptimisticMine] = useState<{ value: boolean; serverValue: boolean } | null>(null)
+  const mine = optimisticMine?.serverValue === serverMine ? optimisticMine.value : serverMine
 
   async function set(on: boolean) {
+    setOptimisticMine({ value: on, serverValue: serverMine })
     setBusy(true)
-    await save('set_trip_item', { p_id: item.id, p_on: on })
+    const result = await save('set_trip_item', { p_id: item.id, p_on: on })
+    if (!result.ok) setOptimisticMine(null)
     setBusy(false)
   }
 
